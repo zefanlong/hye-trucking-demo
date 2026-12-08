@@ -1,5 +1,5 @@
-import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=quote-progress-10';
-import { quoteFlowState, mergeQuoteBatch, sameRateTerms, matchRate } from './quote-flow.js?v=quote-progress-10';
+import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=quote-progress-11';
+import { quoteFlowState, mergeQuoteBatch, sameRateTerms, matchRate } from './quote-flow.js?v=quote-progress-11';
 
 const liftgateHelp = '现场没有装卸平台或叉车，需要用车尾升降平台在地面和车厢之间装卸货物。';
 const limitedAccessHelp = '车辆进出受限或需要登记通行，例如工地、学校和军事基地。';
@@ -1093,8 +1093,8 @@ export function recordSandboxOrder(quoteId, result) {
 }
 
 export const orderChangeLabels = {
-  address: '街道地址', addressType: '地址类型', Company: '公司名称', Unit: '套间 / 单元',
-  Contact: '现场联系人', Phone: '联系电话', PhoneExtension: '分机号', Email: '联系邮箱', Reference: '参考单号 / 交接码', Notes: '交接备注'
+  address: '街道地址', addressType: '地址类型', Company: '公司名称', Unit: '套间/单元/月台号',
+  Contact: '现场联系人', Phone: '现场联系人电话', PhoneExtension: '分机号', Email: '联系邮箱', Reference: '参考单号 / 交接码', Notes: '交接备注'
 };
 export const orderStopLabel = side => side === 'origin' ? '提货' : '送货';
 export const canRequestOrderChange = order => !order?.sandbox && ['ready', 'picked', 'transit'].includes(order?.status);

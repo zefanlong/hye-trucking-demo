@@ -387,6 +387,7 @@ button:disabled { cursor: default; }
 .field :is(input, textarea)::placeholder, .text-input::placeholder { color: #657487; opacity: 1; }
 .field :is(input, select, textarea):focus, .text-input:focus, .select-input:focus { outline: 2px solid #8eb4ff; outline-offset: 0; border-color: var(--blue); }
 .field textarea { resize: vertical; }
+.field-hint { margin-top: -2px; color: #677b94; font-size: 11px; line-height: 1.4; font-weight: 400; }
 .phone-input-group { display: flex; align-items: stretch; min-width: 0; border: 1px solid var(--field-border); border-radius: 6px; background: white; }
 .phone-input-group:focus-within { border-color: var(--blue); outline: 2px solid #8eb4ff; }
 .phone-input-group > select { flex: 0 0 76px; width: 76px; padding-inline: 8px 2px; border: 0; border-right: 1px solid #e2e8f0; border-radius: 5px 0 0 5px; background: #f8fafd; font-size: 12px; }

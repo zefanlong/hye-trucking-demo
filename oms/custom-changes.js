@@ -1,4 +1,4 @@
-import { customShipmentStops, customCargoRoute, customCargoIdentities, addressTypes, packaging, serviceOptions, unitSettings, displayMeasurement, hazardClasses, packingGroups } from './model.js?v=quote-progress-10';
+import { customShipmentStops, customCargoRoute, customCargoIdentities, addressTypes, packaging, serviceOptions, unitSettings, displayMeasurement, hazardClasses, packingGroups } from './model.js?v=quote-progress-11';
 
 const sides = ['origin', 'destination'];
 const regulated = { hazmat: '危险品', alcohol: '酒类', tobacco: '烟草／尼古丁' };
@@ -59,7 +59,7 @@ export function customRequestChanges({ before = {}, after = {} } = {}) {
   const shipment = request => request.shipment || { origin: request.origin ?? '', destination: request.destination ?? '' };
   const oldStops = customShipmentStops(shipment(before), before.details ?? {});
   const newStops = customShipmentStops(shipment(after), after.details ?? {});
-  const stopFields = { address: '地址', addressType: '地址类型', date: '期望日期', contact: '现场联系人', phone: '联系电话', phoneExtension: '分机号', company: '公司名称', unit: '套间／单元', email: '联系邮箱', reference: '参考单号', notes: '备注', services: '附加服务' };
+  const stopFields = { address: '地址', addressType: '地址类型', date: '期望日期', contact: '现场联系人', phone: '现场联系人电话', phoneExtension: '分机号', company: '公司名称', unit: '套间/单元/月台号', email: '联系邮箱', reference: '参考单号', notes: '备注', services: '附加服务' };
   for (const side of sides) {
     const original = oldStops[side], updated = newStops[side];
     const samePoints = original.length === updated.length && original.every(stop => updated.some(next => next.id === stop.id));

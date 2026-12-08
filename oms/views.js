@@ -1,5 +1,5 @@
-import { orderListDates } from './order-list.js?v=quote-progress-10';
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-10';
+import { orderListDates } from './order-list.js?v=quote-progress-11';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-11';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
@@ -8,12 +8,12 @@ import {
   quoteModes, shipmentMode, quoteEntry, equipmentTypes, equipmentSummary, addressContactFields, ticketStatuses, ticketCategories, billHref,
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket
-} from './model.js?v=quote-progress-10';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-10';
-import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-10';
+} from './model.js?v=quote-progress-11';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-11';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-11';
 
-import { e, icon } from './html.js?v=quote-progress-10';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-10';
+import { e, icon } from './html.js?v=quote-progress-11';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-11';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
@@ -58,14 +58,14 @@ export function workflowHeader(section, quote, booked, mode) {
 function option(value, label, current) {
   return `<option value="${e(value)}"${value === current ? ' selected' : ''}>${e(label)}</option>`;
 }
-function field({ label, name, value = '', type = 'text', attributes = '', required = false, placeholder = '', className = '' }) {
+function field({ label, name, value = '', type = 'text', attributes = '', required = false, placeholder = '', className = '', hint = '' }) {
   if (type === 'tel' && !/Extension$/i.test(name)) return phoneField({ label, name, value, required, className });
   if (/Extension$/i.test(name)) {
     type = 'text';
     attributes = 'maxlength="12" inputmode="numeric" pattern="[0-9]*" autocomplete="tel-extension"';
     placeholder = '选填';
   }
-  return `<label class="field ${className}"><span>${label}${required ? ' ' + requiredMark : ''}</span><input name="${name}" type="${type}" value="${e(value)}"${placeholder ? ' placeholder="' + e(placeholder) + '"' : ''}${required ? ' required' : ''} ${attributes}></label>`;
+  return `<label class="field ${className}"><span>${label}${required ? ' ' + requiredMark : ''}</span><input name="${name}" type="${type}" value="${e(value)}"${placeholder ? ' placeholder="' + e(placeholder) + '"' : ''}${required ? ' required' : ''} ${attributes}>${hint ? `<small class="field-hint">${e(hint)}</small>` : ''}</label>`;
 }
 let phoneFieldSequence = 0;
 function phoneField({ label, name, value, required, className }) {
@@ -132,18 +132,18 @@ function stopHoursFields(details, side) {
 function stopSupplementFields(details, side) {
   const { reference, notes } = stopSupplement(details, side);
   return `<div class="stop-supplement">
-    ${field({ label: '参考单号（可选）', name: side + 'Reference', value: reference, attributes: 'maxlength="80"', placeholder: side === 'origin' ? '例如提货号或 PO 号' : '例如送货号或预约号' })}
-    <label class="field"><span>备注（可选）</span><textarea name="${side}Notes" rows="2" maxlength="1000" placeholder="例如进门指引、交接说明">${e(notes)}</textarea></label>
+    ${field({ label: side === 'origin' ? '参考单号（提货码）' : '参考单号（送货码）', name: side + 'Reference', value: reference, attributes: 'maxlength="80"', placeholder: side === 'origin' ? '例如 PU-88291' : '例如 DEL-40912', hint: '用于司机到场核验（如 PU#、DEL#、PO# 或预约号）' })}
+    <label class="field"><span>备注</span><textarea name="${side}Notes" rows="2" maxlength="1000" placeholder="例如进门指引、交接说明">${e(notes)}</textarea></label>
   </div>`;
 }
 function stopContactFields(details, side) {
   return `<div class="contact-fields">
     ${field({ label: side === 'origin' ? '公司或发货方' : '公司或收件方', name: side + 'Company', value: details[side + 'Company'], required: true, attributes: 'maxlength="100"' })}
-    ${field({ label: '套间 / 单元（可选）', name: side + 'Unit', value: details[side + 'Unit'], attributes: 'maxlength="30"' })}
-    ${field({ label: '联系人', name: side + 'Contact', value: details[side + 'Contact'], required: true, attributes: 'maxlength="70"' })}
-    ${field({ label: '现场联系邮箱', name: side + 'Email', value: details[side + 'Email'], type: 'email', required: true, attributes: 'maxlength="100"', className: 'contact-email' })}
+    ${field({ label: '套间/单元/月台号', name: side + 'Unit', value: details[side + 'Unit'], attributes: 'maxlength="30"', hint: '如 Ste 200、Unit B、Dock 5，无则留空' })}
+    ${field({ label: '现场联系人', name: side + 'Contact', value: details[side + 'Contact'], required: true, attributes: 'maxlength="70"' })}
+    ${field({ label: '联系邮箱', name: side + 'Email', value: details[side + 'Email'], type: 'email', required: true, attributes: 'maxlength="100"', className: 'contact-email' })}
     <div class="contact-phone">
-      ${field({ label: '联系电话', name: side + 'Phone', value: details[side + 'Phone'], type: 'tel', required: true, attributes: 'maxlength="40"' })}
+      ${field({ label: '现场联系人电话', name: side + 'Phone', value: details[side + 'Phone'], type: 'tel', required: true, attributes: 'maxlength="40"' })}
       ${field({ label: '分机号', name: side + 'PhoneExtension', value: details[side + 'PhoneExtension'], type: 'tel' })}
     </div>
   </div>`;
@@ -350,12 +350,12 @@ function customStopFields(stop, side, index, count, fullShipment, units) {
       ${stopAddressFields(shipment, side, 'custom', key)}
       <div class="custom-stop-fields">
         ${field({ label: '期望日期', name: key + 'Date', type: 'date', value: stop.date, attributes: `min="${dateInZone()}"` })}
-        ${field({ label: '联系人', name: key + 'Contact', value: stop.contact, attributes: 'maxlength="70"' })}
+        ${field({ label: '现场联系人', name: key + 'Contact', value: stop.contact, attributes: 'maxlength="70"' })}
         <div class="contact-phone">
-          ${field({ label: '联系电话', name: key + 'Phone', type: 'tel', value: stop.phone })}
+          ${field({ label: '现场联系人电话', name: key + 'Phone', type: 'tel', value: stop.phone })}
           ${field({ label: '分机号', name: key + 'PhoneExtension', type: 'tel', value: stop.phoneExtension })}
         </div>
-        ${field({ label: '参考单号', name: key + 'Reference', value: stop.reference, attributes: 'maxlength="80"' })}
+        ${field({ label: pickup ? '参考单号（提货码）' : '参考单号（送货码）', name: key + 'Reference', value: stop.reference, attributes: 'maxlength="80"', hint: '用于司机到场核验（如 PU#、DEL#、PO# 或预约号）' })}
         ${field({ label: '备注', name: key + 'Notes', value: stop.notes, attributes: 'maxlength="1000"' })}
       </div>
       ${serviceFields(shipment, side, '附加服务', true, key)}
@@ -558,7 +558,7 @@ export function customQuoteView(profile, requests, request, addresses, draft, ti
         <div class="custom-contact-fields custom-quote-fields">
           ${field({ label: '询价联系人', name: 'contact', value: fields.contact ?? (editing ? '' : profile.contact), attributes: 'maxlength="70"', required: true })}
           ${field({ label: '联系邮箱', name: 'email', type: 'email', value: fields.email ?? (editing ? '' : profile.email), attributes: 'maxlength="100"', required: true })}
-          ${field({ label: '联系电话（可选）', name: 'phone', type: 'tel', value: fields.phone ?? (editing ? '' : profile.phone), attributes: 'maxlength="40"' })}
+          ${field({ label: '联系电话', name: 'phone', type: 'tel', value: fields.phone ?? (editing ? '' : profile.phone), attributes: 'maxlength="40"' })}
         </div>
         </div>
       </section>
@@ -867,7 +867,7 @@ function hazmatFields(id, checked, values = {}) {
       ${field({ label: '包装类型', name: 'hazardPackage', value: values.hazardPackage, required: true, attributes: 'maxlength="60"', placeholder: '例如箱、桶' })}
       ${field({ label: '包装数量', name: 'hazardQuantity', value: values.hazardQuantity, type: 'number', required: true, attributes: 'min="1" step="1" max="9007199254740991"' })}
       ${field({ label: '正式运输名称', name: 'shippingName', value: values.shippingName, required: true, attributes: 'maxlength="120"' })}
-      ${selectField('包装等级（可选）', 'packingGroup', { '': '请选择', ...packingGroups }, values.packingGroup)}
+      ${selectField('包装等级', 'packingGroup', { '': '请选择', ...packingGroups }, values.packingGroup)}
       ${field({ label: '紧急联系人名', name: 'emergencyFirstName', value: values.emergencyFirstName, required: true, attributes: 'maxlength="70"' })}
       ${field({ label: '紧急联系人姓', name: 'emergencyLastName', value: values.emergencyLastName, required: true, attributes: 'maxlength="70"' })}
       ${field({ label: '紧急联系公司全称', name: 'emergencyCompany', value: values.emergencyCompany, required: true, attributes: 'maxlength="100"' })}
@@ -975,7 +975,7 @@ function stopSupplementRows(details, side) {
   const hours = opensAt && closesAt ? `${opensAt}–${closesAt <= opensAt ? '次日 ' : ''}${closesAt}（当地）` : '';
   return [
     ['营业时间', e(hours)],
-    ['参考单号', e(reference)],
+    [side === 'origin' ? '提货码' : '送货码', e(reference)],
     ['备注', e(notes), 'stop-note']
   ].filter(([, value]) => value);
 }
@@ -1718,7 +1718,7 @@ export function ticketsView(result, filter, selected, order, counts, emptyMessag
 
 export function ticketForm(orders, order) {
   const orderField = order ? `<div class="ticket-linked-order">${icon('order')}<span><strong>关联运单 ${e(order.id)}</strong><small>${routeLabel(order.shipment)}</small></span></div><input type="hidden" name="orderId" value="${e(order.id)}">`
-    : selectField('关联运单（可选）', 'orderId', Object.fromEntries([['', '选择运单'], ...orders.map(entry => [entry.id, `${entry.id} · ${shortAddress(entry.shipment.origin)} → ${shortAddress(entry.shipment.destination)}`])]), '');
+    : selectField('关联运单', 'orderId', Object.fromEntries([['', '选择运单'], ...orders.map(entry => [entry.id, `${entry.id} · ${shortAddress(entry.shipment.origin)} → ${shortAddress(entry.shipment.destination)}`])]), '');
   return `<form class="ticket-form" id="new-ticket-form">
     ${orderField}
     ${selectField('问题类型', 'category', { '': '选择问题类型', ...ticketCategories, billing: '账单费用咨询', damage: '货损理赔咨询' }, '', true)}
@@ -1802,14 +1802,14 @@ export function addressForm(address = {}) {
       ${field({ label: '城市', name: 'city', value: address.city, required: true, attributes: 'maxlength="50"' })}
       ${field({ label: '州 (两位代码)', name: 'region', value: address.region, required: true, attributes: 'pattern="[A-Za-z]{2}" maxlength="2"', placeholder: 'CA' })}
       ${field({ label: '邮编', name: 'zip', value: address.zip, required: true, attributes: 'pattern="[0-9]{5}" maxlength="5" inputmode="numeric"', placeholder: '90001' })}
-      ${field({ label: '套间 / 单元', name: 'unit', value: address.unit, attributes: 'maxlength="30"' })}
+      ${field({ label: '套间/单元/月台号', name: 'unit', value: address.unit, attributes: 'maxlength="30"', hint: '如 Ste 200、Unit B、Dock 5，无则留空' })}
     </div>
-    <h3 class="subhead address-form-heading contact">联系人（可选）</h3>
+    <h3 class="subhead address-form-heading contact">联系人</h3>
     <div class="account-fields">
       ${field({ label: '公司名称', name: 'company', value: address.company, attributes: 'maxlength="100"' })}
-      ${field({ label: '联系人', name: 'contact', value: address.contact, attributes: 'maxlength="70"' })}
+      ${field({ label: '现场联系人', name: 'contact', value: address.contact, attributes: 'maxlength="70"' })}
       <div class="contact-phone">
-        ${field({ label: '联系电话', name: 'phone', value: address.phone, type: 'tel' })}
+        ${field({ label: '现场联系人电话', name: 'phone', value: address.phone, type: 'tel' })}
         ${field({ label: '分机号', name: 'phoneExtension', value: address.phoneExtension, type: 'tel' })}
       </div>
       ${field({ label: '联系邮箱', name: 'email', value: address.email, type: 'email', attributes: 'maxlength="100"', className: 'full' })}
