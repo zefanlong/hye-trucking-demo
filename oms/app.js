@@ -1,5 +1,5 @@
-import { sortOrderList } from './order-list.js?v=quote-progress-15';
-import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-15';
+import { sortOrderList } from './order-list.js?v=quote-progress-17';
+import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-17';
 import {
   currentState, emptyShipment, exampleShipment, emptyItem, saveQuote, refreshQuote, saveWarpQuote, bookOrder, recordSandboxOrder, saveProfile,
   saveAddress, removeAddress, postalCode, addressValue, unitSettings, dateInZone, billingRecords, billHref, money, billStatusText, billAmountLabel, rebillMethodText, collectRebillEarly, walletSnapshot, rechargeWallet, walletRechargeAmount, walletKinds,
@@ -10,27 +10,27 @@ import {
   createTicket, updateTicket, caseTypes, caseKind, caseRoute, caseHref, caseCategory, latestCase, validateCase,
   canClaimOrder, canReorderOrder, prepareOrderReorder, canRequestOrderChange, editableOrderStops, planOrderChange, planOrderCargoChange, planOrderCancellation, submitOrderChange,
   emptyCustomStop, customShipmentStops, customCargoRoute, customCargoIdentities, exampleCustomShipment, customRequestStatus, customChangeTicket, submitCustomRequestChange, simulateCustomResponse, bookCustomRequest
-} from './model.js?v=quote-progress-15';
-import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-15';
-import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-15';
+} from './model.js?v=quote-progress-17';
+import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-17';
+import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-17';
 import {
   quoteView, ratesView, ordersView, billingView, accountView, accountTabs, walletContent, walletRows, walletRechargeForm, walletRechargeConfirmation, dashboardView, campaignDetails, orderRows, billRows, billDetail,
   addressRows, addressForm, icon, e, detailsView, quoteSummary, confirmationView, carrierQuotes, workflowHeader,
   cargoEditor, cargoTotalsText, cargoItemMetrics, serviceSelectionText, compareRates, orderDetail, customQuoteView, customRecordsView, customInquiryNavigation, customRequestSnapshot, customChangeComparison,
   apiKeyForm, apiKeyResult, ticketRows, ticketDetail, ticketsView, ticketForm, caseForm, caseChargeOptions, paginationControls, pageSizes, quoteAssistantForm, quoteAssistantResult,
-  quoteQueryNotice, quoteRefreshControl,
+  quoteQueryNotice, quoteRefreshControl, deliveryGuide,
   orderChangeEditor, orderChangeReview, orderCancellationForm, customRouteSummary, customStopLabel, customStopCargo
-} from './views.js?v=quote-progress-15';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-15';
-import { renderRouteMap } from './route-map.js?v=quote-progress-15';
-import { orderDocument } from './order-documents.js?v=quote-progress-15';
-import { bindAddressSuggestions } from './address-search.js?v=quote-progress-15';
-import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-15';
-import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-15';
-import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-15';
-import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-15';
-import { quoteProvider } from './quote-provider.js?v=quote-progress-15';
-import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-15';
+} from './views.js?v=quote-progress-17';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-17';
+import { renderRouteMap } from './route-map.js?v=quote-progress-17';
+import { orderDocument } from './order-documents.js?v=quote-progress-17';
+import { bindAddressSuggestions } from './address-search.js?v=quote-progress-17';
+import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-17';
+import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-17';
+import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-17';
+import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-17';
+import { quoteProvider } from './quote-provider.js?v=quote-progress-17';
+import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-17';
 
 const workspace = document.querySelector('#workspace');
 const workspaceScrolls = () => getComputedStyle(workspace).overflowY === 'auto';
@@ -758,7 +758,10 @@ function updateCustomShipment(form) {
   form.querySelectorAll('[data-cargo-row]').forEach((row, index) => {
     const route = customCargoRoute(shipment.items[index], stops);
     row.querySelector('[data-cargo-route-error]').hidden = Boolean(route.originStopId && route.destinationStopId);
-    for (const side of stopSides) {
+    const guide = workspace.querySelector('[data-delivery-guide]');
+  if (guide) guide.outerHTML = deliveryGuide(quote);
+
+  for (const side of stopSides) {
       const select = row.querySelector(`[name="${side}StopId"]`);
       for (const option of select.options) {
         const stopIndex = stops[side].findIndex(stop => stop.id === option.value);
@@ -968,6 +971,9 @@ function updateSummary(quote, message = '') {
   else if (focusAction) summary.querySelector(`[data-action="${CSS.escape(focusAction)}"]`)?.focus({ preventScroll: true });
   else if (footerFocus) summary.querySelector('.quote-side-footer .btn')?.focus({ preventScroll: true });
 
+  const guide = workspace.querySelector('[data-delivery-guide]');
+  if (guide) guide.outerHTML = deliveryGuide(quote);
+
   for (const side of stopSides) {
     const stop = workspace.querySelector('[data-stop="' + side + '"]');
     const complete = stopDetailsReady(quote, side);
@@ -1166,7 +1172,10 @@ const actions = {
   'fill-details-example'() {
     const form = workspace.querySelector('#details-form');
     const example = exampleShipment();
-    for (const side of stopSides) {
+    const guide = workspace.querySelector('[data-delivery-guide]');
+  if (guide) guide.outerHTML = deliveryGuide(quote);
+
+  for (const side of stopSides) {
       const field = form.elements[side];
       if (!hasStreetAddress(field.value) && (!field.value || postalCode(field.value) === postalCode(example[side]))) {
         field.value = example[side];

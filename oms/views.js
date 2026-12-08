@@ -1,5 +1,5 @@
-import { orderListDates } from './order-list.js?v=quote-progress-15';
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-15';
+import { orderListDates } from './order-list.js?v=quote-progress-17';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-17';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
@@ -8,12 +8,12 @@ import {
   quoteModes, shipmentMode, quoteEntry, equipmentTypes, equipmentSummary, addressContactFields, ticketStatuses, ticketCategories, billHref,
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket
-} from './model.js?v=quote-progress-15';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-15';
-import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-15';
+} from './model.js?v=quote-progress-17';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-17';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-17';
 
-import { e, icon } from './html.js?v=quote-progress-15';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-15';
+import { e, icon } from './html.js?v=quote-progress-17';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-17';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
@@ -172,7 +172,48 @@ function addressSuggestions(addresses) {
   return `<datalist id="address-suggestions">${addresses.map(address => option(addressValue(address), address.label)).join('')}</datalist>`;
 }
 
-function sideFields(shipment, side, details = null, complete = false) {
+export function deliveryGuide(quote) {
+  const state = quoteStatus(quote);
+  const rate = selectedRate(quote);
+  const hasValidQuote = ['valid', 'changed'].includes(state) && Boolean(rate);
+  const appointed = quote.shipment?.services?.destination?.includes('appointment');
+
+  let value = '';
+  let cls = '';
+  if (hasValidQuote) {
+    const eta = orderListDates({ ...quote, rate }).delivery.date || arrivalText(quote, rate);
+    const shortEta = compactDate(eta) || eta;
+    const prefix = shortEta && shortEta !== '待确认' ? `${shortEta} 送达 · ` : '';
+    value = state === 'changed' ? `待确认变化 · ${prefix}${rate.days}` : `${prefix}${rate.days}`;
+    if (state === 'changed') cls = ' is-warn';
+  } else if (['loading', 'collecting'].includes(state)) {
+    value = '正在获取报价…';
+    cls = ' is-muted';
+  } else if (state === 'stale') {
+    value = '条件已改，待重算';
+    cls = ' is-warn';
+  } else {
+    value = '待选定有效报价';
+    cls = ' is-muted';
+  }
+
+  const note = appointed
+    ? '已勾选「预约送货」：承运商派送前将联系收货方确认预约时段，请保持电话与邮箱畅通。'
+    : !hasValidQuote && ['loading', 'collecting'].includes(state)
+      ? '新报价返回并选用后将同步显示送达日；如需固定时段派送，可在下方勾选「预约送货」。'
+      : !hasValidQuote && state === 'stale'
+        ? '点击右侧「保存并重新询价」后，将按新条件刷新预计送达时间。'
+        : !hasValidQuote
+          ? '在右侧选定或更新有效报价后，此处将同步显示预计送达时间。'
+          : '普通 LTL 默认在收货营业时间内派送；如需固定时段派送，可在下方勾选「预约送货」。';
+
+  return `<div class="stop-delivery-guide${cls}" data-delivery-guide>
+    <div class="stop-delivery-guide-head"><span>预计送达参考</span><strong>${e(value)}</strong></div>
+    <p>${note}</p>
+  </div>`;
+}
+
+function sideFields(shipment, side, details = null, complete = false, quote = null) {
   const pickup = side === 'origin';
   const stopLabel = pickup ? '提货' : '送货';
   const addressFields = stopAddressFields(shipment, side, details ? 'complete' : 'quick');
@@ -192,7 +233,7 @@ function sideFields(shipment, side, details = null, complete = false) {
         <h3 id="${side}-time-heading">时间安排</h3>
         ${stopHoursFields(details, side)}
         ${details.sandboxCheckout && !pickup ? field({ label: '送货日期（当地）', name: 'destinationDate', type: 'date', value: details.destinationDate || '', required: true }) : ''}
-        ${pickup ? pickupTimeFields(shipment, details) : ''}
+        ${pickup ? pickupTimeFields(shipment, details) : (!details.sandboxCheckout && quote ? deliveryGuide(quote) : '')}
       </section>
       <section class="stop-section" aria-labelledby="${side}-handoff-heading">
         <h3 id="${side}-handoff-heading">交接信息</h3>
@@ -945,8 +986,8 @@ export function detailsView(quote, addresses, units) {
     <div class="split has-detail details-layout">
       <form id="details-form" class="stack" data-quote="${e(quote.id)}">
         <div class="details-stops">
-          ${sideFields(shipment, 'origin', details, pickupComplete)}
-          ${sideFields(shipment, 'destination', details, deliveryComplete)}
+          ${sideFields(shipment, 'origin', details, pickupComplete, quote)}
+          ${sideFields(shipment, 'destination', details, deliveryComplete, quote)}
         </div>
         ${addressSuggestions(addresses)}
         ${cargoEditor(quote, units)}
