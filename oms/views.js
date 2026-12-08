@@ -1,5 +1,5 @@
-import { orderListDates } from './order-list.js?v=quote-progress-23';
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-23';
+import { orderListDates } from './order-list.js?v=quote-progress-24';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-24';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
@@ -9,13 +9,13 @@ import {
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket,
   isRecentQuote
-} from './model.js?v=quote-progress-23';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-23';
-import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-23';
+} from './model.js?v=quote-progress-24';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-24';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-24';
 
-import { e, icon } from './html.js?v=quote-progress-23';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-23';
-import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=quote-progress-23';
+import { e, icon } from './html.js?v=quote-progress-24';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-24';
+import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=quote-progress-24';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
@@ -703,6 +703,84 @@ export function carrierQuotes(quote, booked = null, rates = quote.rates) {
   }).join('');
   const empty = quote.rates.length ? '没有符合筛选条件的报价，可调整筛选条件。' : quote.query?.status === 'loading' ? '' : quoteStatus(quote) === 'error' ? '本次报价获取失败，可重试或转人工询价。' : '暂无可用报价，可调整条件或转人工询价。';
   return `<div class="carrier-quotes" role="region" aria-label="承运商报价">${cards || (quote.query?.status === 'loading' && !quote.rates.length ? quoteLoadingCards(quote) : `<p class="panel empty">${empty}</p>`)}</div>`;
+}
+
+export function carrierChooserRows(quote, { sort = 'price-asc', carrier = '' } = {}) {
+  const blocked = quoteStatus(quote) === 'stale';
+  const rates = compareRates(quote.rates, { carrier, sort });
+  if (!rates.length) {
+    if (quote.query?.status === 'loading' && !quote.rates.length) return quoteLoadingCards(quote);
+    const msg = quote.rates.length ? '没有符合当前承运商筛选的方案，可切换「全部承运商」。'
+      : quoteStatus(quote) === 'error' ? '本次报价获取失败，可重试或转人工询价。'
+      : '暂无可用报价，可重新获取报价或转人工询价。';
+    return `<p class="empty chooser-empty">${msg}</p>`;
+  }
+  const cheapestId = [...quote.rates].filter(r => r.expiresAt > Date.now()).sort((a, b) => a.total - b.total)[0]?.id;
+  const fastestId = compareRates(quote.rates, { sort: 'time-asc' }).find(r => r.expiresAt > Date.now())?.id;
+  return `<div class="chooser-rate-list" role="region" aria-label="承运商报价对比">${rates.map(rate => {
+    const profile = carrierProfiles[rate.carrierId];
+    const logo = rate.logo || profile?.logo;
+    const isSelected = rate.id === quote.selectedRateId;
+    const expired = !(rate.expiresAt > Date.now());
+    const disabled = blocked || expired;
+    const tag = isSelected ? '<span class="chooser-badge is-selected">当前选用</span>'
+      : rate.id === cheapestId ? '<span class="chooser-badge is-best">价格最低</span>'
+      : rate.id === fastestId ? '<span class="chooser-badge is-fast">时效最快</span>' : '';
+    const breakdown = rate.provider
+      ? (rate.provider.substituted ? '专车替代 · API 总价' : 'WARP API 实时报价')
+      : `运费 ${money(rate.freight)}${rate.accessorial ? ` + 附加 ${money(rate.accessorial)}` : ''}`;
+    return `<article class="chooser-rate-row${isSelected ? ' is-selected' : ''}${disabled ? ' is-disabled' : ''}" data-rate-row="${e(rate.id)}">
+      <div class="chooser-col-carrier">
+        ${logo ? `<img src="../assets/carriers/${e(logo)}" alt=""${logo === 'WARP.svg' ? ' class="carrier-logo-dark"' : ''}>` : '<span class="chooser-logo-fallback">LTL</span>'}
+        <div class="chooser-carrier-copy">
+          <div class="chooser-carrier-title"><strong>${e(carrierName(rate))}</strong>${tag}</div>
+          <small>${e(rate.name)} · ${e(rate.provider ? 'API' : '演示模拟')}</small>
+        </div>
+      </div>
+      <div class="chooser-col-transit">
+        <strong>${e(arrivalText(quote, rate))}${rate.provider?.deliveryDate || !quote.shipment.pickupDate ? '' : ' 送达'}</strong>
+        <small>${e(rate.days)} · 有效至 ${e(validUntil(rate))}</small>
+      </div>
+      <div class="chooser-col-price">
+        <strong>${money(rate.total)} <small>USD</small></strong>
+        <small>${e(breakdown)}</small>
+      </div>
+      <div class="chooser-col-action">
+        <button class="btn small${isSelected ? '' : ' primary'}" type="button" data-action="select-rate" data-quote="${e(quote.id)}" data-rate="${e(rate.id)}"${disabled ? ' disabled' : ''}>${isSelected ? '当前已选' : expired ? '已过期' : '选用报价'}</button>
+      </div>
+    </article>`;
+  }).join('')}</div>`;
+}
+
+export function carrierChooserDialog(quote, returnToReview = false, { sort = 'price-asc', carrier = '' } = {}) {
+  const carrierEntries = Object.entries(Object.fromEntries(quote.rates.filter(r => r.carrierId).map(r => [r.carrierId, carrierName(r)])));
+  const rates = compareRates(quote.rates, { carrier, sort });
+  const sortTab = (key, label) => `<button type="button" role="tab" aria-selected="${sort === key}" data-action="chooser-sort" data-sort="${key}">${label}</button>`;
+  return `<div class="stack chooser-dialog">
+    <div class="chooser-toolbar">
+      <div class="tab-list chooser-sort-tabs" id="chooser-sort-tabs" role="tablist" aria-label="报价排序方式">
+        ${sortTab('price-asc', '价格从低到高')}
+        ${sortTab('time-asc', '时效从快到慢')}
+      </div>
+      <div class="chooser-toolbar-right">
+        <select class="select-input chooser-carrier-select" name="chooserCarrier" aria-label="按承运商筛选">
+          <option value="">全部承运商 (${carrierEntries.length})</option>
+          ${carrierEntries.map(([id, name]) => option(id, name, carrier)).join('')}
+        </select>
+        <span class="note chooser-count" id="chooser-rate-count">${rates.length} 档方案</span>
+        <button type="button" class="btn small" data-action="refresh-rates" data-quote="${e(quote.id)}">${icon('refresh')}刷新报价</button>
+      </div>
+    </div>
+    <div id="chooser-query-notice">${quoteQueryNotice(quote)}</div>
+    <div id="chooser-rates" class="chooser-rates-scroll">${carrierChooserRows(quote, { sort, carrier })}</div>
+    <div class="chooser-footer">
+      <span class="note">选用后保留全部已填联系人与交接资料。</span>
+      <div class="actions">
+        <button type="button" class="link" data-action="manual-quote" data-quote="${e(quote.id)}">转人工询价</button>
+        ${returnToReview ? `<button type="button" class="btn small" data-action="return-review" data-quote="${e(quote.id)}">返回确认下单</button>` : '<button type="button" class="btn small" data-action="close-dialog">关闭</button>'}
+      </div>
+    </div>
+  </div>`;
 }
 
 function includedServiceNames(shipment, side) {
