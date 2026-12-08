@@ -1,5 +1,5 @@
-import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=quote-progress-20';
-import { quoteFlowState, mergeQuoteBatch, sameRateTerms, matchRate } from './quote-flow.js?v=quote-progress-20';
+import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=quote-progress-21';
+import { quoteFlowState, mergeQuoteBatch, sameRateTerms, matchRate } from './quote-flow.js?v=quote-progress-21';
 
 const liftgateHelp = '现场没有装卸平台或叉车，需要用车尾升降平台在地面和车厢之间装卸货物。';
 const limitedAccessHelp = '车辆进出受限或需要登记通行，例如工地、学校和军事基地。';

@@ -1,5 +1,5 @@
-import { sortOrderList } from './order-list.js?v=quote-progress-20';
-import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-20';
+import { sortOrderList } from './order-list.js?v=quote-progress-21';
+import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-21';
 import {
   currentState, emptyShipment, exampleShipment, emptyItem, saveQuote, refreshQuote, saveWarpQuote, bookOrder, recordSandboxOrder, saveProfile,
   saveAddress, removeAddress, postalCode, addressValue, unitSettings, dateInZone, billingRecords, billHref, money, billStatusText, billAmountLabel, rebillMethodText, collectRebillEarly, walletSnapshot, rechargeWallet, walletRechargeAmount, walletKinds,
@@ -10,9 +10,9 @@ import {
   createTicket, updateTicket, caseTypes, caseKind, caseRoute, caseHref, caseCategory, latestCase, validateCase,
   canClaimOrder, canReorderOrder, prepareOrderReorder, canRequestOrderChange, editableOrderStops, planOrderChange, planOrderCargoChange, planOrderCancellation, submitOrderChange,
   emptyCustomStop, customShipmentStops, customCargoRoute, customCargoIdentities, exampleCustomShipment, customRequestStatus, customChangeTicket, submitCustomRequestChange, simulateCustomResponse, bookCustomRequest
-} from './model.js?v=quote-progress-20';
-import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-20';
-import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-20';
+} from './model.js?v=quote-progress-21';
+import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-21';
+import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-21';
 import {
   quoteView, ratesView, ordersView, billingView, accountView, accountTabs, walletContent, walletRows, walletRechargeForm, walletRechargeConfirmation, dashboardView, campaignDetails, orderRows, billRows, billDetail,
   addressRows, addressForm, icon, e, detailsView, quoteSummary, confirmationView, carrierQuotes, workflowHeader,
@@ -21,21 +21,21 @@ import {
   quoteQueryNotice, quoteRefreshControl, deliveryGuide,
   shareQuoteDialog, importShareDialog, receiveShareDialog, guestShareView, authView,
   orderChangeEditor, orderChangeReview, orderCancellationForm, customRouteSummary, customStopLabel, customStopCargo
-} from './views.js?v=quote-progress-20';
+} from './views.js?v=quote-progress-21';
 import {
   createShareSnapshot, resolveShareInput, decodeShareToken,
   isClientAuthenticated, setClientAuthenticated, savePendingShareToken, readPendingShareToken
-} from './quote-share.js?v=quote-progress-20';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-20';
-import { renderRouteMap } from './route-map.js?v=quote-progress-20';
-import { orderDocument } from './order-documents.js?v=quote-progress-20';
-import { bindAddressSuggestions } from './address-search.js?v=quote-progress-20';
-import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-20';
-import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-20';
-import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-20';
-import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-20';
-import { quoteProvider } from './quote-provider.js?v=quote-progress-20';
-import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-20';
+} from './quote-share.js?v=quote-progress-21';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-21';
+import { renderRouteMap } from './route-map.js?v=quote-progress-21';
+import { orderDocument } from './order-documents.js?v=quote-progress-21';
+import { bindAddressSuggestions } from './address-search.js?v=quote-progress-21';
+import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-21';
+import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-21';
+import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-21';
+import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-21';
+import { quoteProvider } from './quote-provider.js?v=quote-progress-21';
+import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-21';
 
 const workspace = document.querySelector('#workspace');
 const workspaceScrolls = () => getComputedStyle(workspace).overflowY === 'auto';
@@ -495,11 +495,27 @@ function renderSidebar(state, section) {
   document.querySelector('#sidebar-contact').textContent = state.profile.contact;
   document.querySelector('#sidebar-email').textContent = state.profile.email;
   const booked = new Set(state.orders.map(order => order.quoteId));
-  document.querySelector('#recent-quotes').innerHTML = state.quotes.filter(quote => !booked.has(quote.id)).slice(0, 5).map(quote => {
+  const pending = state.quotes.filter(quote => !booked.has(quote.id));
+  const [, activeRouteId] = currentRoute();
+  const count = document.querySelector('#recent-count');
+  if (count) count.textContent = pending.length ? String(pending.length) : '';
+  document.querySelector('#recent-quotes').innerHTML = pending.slice(0, 8).map(quote => {
     const details = quote.stage === 'details' && quote.selectedRateId;
-    const state = quoteStatus(quote);
-    const hint = ['stale', 'expired'].includes(state) ? ' · 需更新' : '';
-    return `<li><a href="#${details ? 'details' : 'rates'}/${e(quote.id)}"><b>${postalCode(quote.shipment.origin) || '—'} → ${postalCode(quote.shipment.destination) || '—'}</b><small>${shipmentMode(quote.shipment).toUpperCase()} · ${details ? '待完善订单' : '待选报价'}${hint}</small>${icon('chev')}</a></li>`;
+    const status = quoteStatus(quote);
+    const stale = ['stale', 'expired'].includes(status);
+    const statusLabel = stale ? '需更新' : details ? '待完善' : '待选价';
+    const current = activeRouteId === quote.id ? ' aria-current="page"' : '';
+    return `<li><a href="#${details ? 'details' : 'rates'}/${e(quote.id)}"${current}>
+      <span class="recent-row-top">
+        <b>${postalCode(quote.shipment.origin) || '—'} → ${postalCode(quote.shipment.destination) || '—'}</b>
+        <span class="recent-status ${stale ? 'is-stale' : details ? 'is-ready' : 'is-pending'}"><i></i>${statusLabel}</span>
+      </span>
+      <span class="recent-row-meta">
+        <span class="recent-mode">${shipmentMode(quote.shipment).toUpperCase()}</span>
+        ${quote.sharedFrom ? '<span class="recent-shared-tag">导入</span>' : ''}
+        <code title="${e(quote.id)}">${e(quote.id)}</code>
+      </span>
+    </a></li>`;
   }).join('') || '<li class="recent-empty">暂无未完成报价</li>';
   document.querySelectorAll('[data-nav]').forEach(link => {
     if (link.dataset.nav === section) link.setAttribute('aria-current', 'page');
