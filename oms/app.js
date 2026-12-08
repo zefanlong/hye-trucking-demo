@@ -1,17 +1,18 @@
-import { sortOrderList } from './order-list.js?v=quote-progress-1';
-import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-1';
+import { sortOrderList } from './order-list.js?v=quote-progress-2';
+import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-2';
 import {
   currentState, emptyShipment, exampleShipment, emptyItem, saveQuote, refreshQuote, saveWarpQuote, bookOrder, recordSandboxOrder, saveProfile,
   saveAddress, removeAddress, postalCode, addressValue, unitSettings, dateInZone, billingRecords, billHref, money, billStatusText, billAmountLabel, rebillMethodText, collectRebillEarly, walletSnapshot, rechargeWallet, walletRechargeAmount, walletKinds,
   displayMeasurement, updateQuote, chooseRate, quoteStatus, pricingReady, detailsReady, hasStreetAddress,
   addressTypes, shortAddress, stopDetailsReady, cargoReady, emptyCommodity, itemCommodities, hazardDeclarationsReady, stopHoursReady,
   shipmentMode, quoteEntry, quoteModes, orderTypes, orderType, orderRoute, orderRecordHref, saveCustomRequest, addressContactFields, createDemoApiKey, revokeDemoApiKey,
+  pricingChanges, pricingSnapshot,
   createTicket, updateTicket, caseTypes, caseKind, caseRoute, caseHref, caseCategory, latestCase, validateCase,
   canClaimOrder, canReorderOrder, prepareOrderReorder, canRequestOrderChange, editableOrderStops, planOrderChange, planOrderCargoChange, planOrderCancellation, submitOrderChange,
   emptyCustomStop, customShipmentStops, customCargoRoute, customCargoIdentities, exampleCustomShipment, customRequestStatus, customChangeTicket, submitCustomRequestChange, simulateCustomResponse, bookCustomRequest
-} from './model.js?v=quote-progress-1';
-import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-1';
-import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-1';
+} from './model.js?v=quote-progress-2';
+import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-2';
+import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-2';
 import {
   quoteView, ratesView, ordersView, billingView, accountView, accountTabs, walletContent, walletRows, walletRechargeForm, walletRechargeConfirmation, dashboardView, campaignDetails, orderRows, billRows, billDetail,
   addressRows, addressForm, icon, e, detailsView, quoteSummary, confirmationView, carrierQuotes, workflowHeader,
@@ -19,16 +20,17 @@ import {
   apiKeyForm, apiKeyResult, ticketRows, ticketDetail, ticketsView, ticketForm, caseForm, caseChargeOptions, paginationControls, pageSizes, quoteAssistantForm, quoteAssistantResult,
   quoteQueryNotice, quoteRefreshControl,
   orderChangeEditor, orderChangeReview, orderCancellationForm, customRouteSummary, customStopLabel, customStopCargo
-} from './views.js?v=quote-progress-1';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-1';
-import { renderRouteMap } from './route-map.js?v=quote-progress-1';
-import { orderDocument } from './order-documents.js?v=quote-progress-1';
-import { bindAddressSuggestions } from './address-search.js?v=quote-progress-1';
-import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-1';
-import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-1';
-import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-1';
-import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-1';
-import { quoteProvider } from './quote-provider.js?v=quote-progress-1';
+} from './views.js?v=quote-progress-2';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-2';
+import { renderRouteMap } from './route-map.js?v=quote-progress-2';
+import { orderDocument } from './order-documents.js?v=quote-progress-2';
+import { bindAddressSuggestions } from './address-search.js?v=quote-progress-2';
+import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-2';
+import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-2';
+import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-2';
+import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-2';
+import { quoteProvider } from './quote-provider.js?v=quote-progress-2';
+import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-2';
 
 const workspace = document.querySelector('#workspace');
 const workspaceScrolls = () => getComputedStyle(workspace).overflowY === 'auto';
@@ -954,7 +956,7 @@ function updateSummary(quote, message = '') {
   const open = [...summary.querySelectorAll('details[open][data-preserve]')].map(item => item.dataset.preserve);
   const scrollTop = summary.querySelector('.quote-side-scroll')?.scrollTop ?? 0;
   const focused = summary.contains(document.activeElement) ? document.activeElement : null;
-  const focusRate = focused?.dataset.rate, focusAction = focused?.dataset.action;
+  const focusRate = focused?.dataset.rate, focusAction = focused?.dataset.action, focusSort = focused?.dataset.sort;
   const footerFocus = focused?.closest('.quote-side-footer');
   summary.innerHTML = quoteSummary(quote, message);
   for (const key of open) summary.querySelector(`[data-preserve="${key}"]`)?.setAttribute('open', '');
@@ -962,6 +964,7 @@ function updateSummary(quote, message = '') {
   const refresh = workspace.querySelector('#quote-refresh-control');
   if (refresh) refresh.innerHTML = quoteRefreshControl(quote);
   if (focusRate) summary.querySelector(`[data-rate="${CSS.escape(focusRate)}"]`)?.focus({ preventScroll: true });
+  else if (focusSort) summary.querySelector(`[data-action="quote-sort"][data-sort="${CSS.escape(focusSort)}"]`)?.focus({ preventScroll: true });
   else if (focusAction) summary.querySelector(`[data-action="${CSS.escape(focusAction)}"]`)?.focus({ preventScroll: true });
   else if (footerFocus) summary.querySelector('.quote-side-footer .btn')?.focus({ preventScroll: true });
 
@@ -1003,7 +1006,9 @@ function explainIncompletePricing(quote) {
 function refreshCurrentQuote(id) {
   const previous = findQuote(id);
   if (!previous || !pricingReady(previous.shipment)) return null;
-  if (quoteQueries.running(id)) return previous;
+  const stalePricing = pricingChanges(previous.pricedFor, pricingSnapshot(previous.shipment)).length > 0;
+  if (quoteQueries.running(id) && !stalePricing) return previous;
+  if (quoteQueries.running(id)) quoteQueries.cancel(id);
   const source = quoteProvider();
   const prepared = source === 'demo' ? refreshQuote(id) : previous;
   if (!prepared) return null;
@@ -1184,6 +1189,11 @@ const actions = {
     notify('已补齐示例联系人和交接资料');
   },
   'refresh-rates'({ quote: id }) { updateRates(id); },
+  'quote-sort'({ quote: id, sort }) {
+    setSidebarSort(id, sort);
+    const quote = findQuote(id);
+    if (quote) updateSummary(quote);
+  },
   async 'change-rate'({ quote: id }) {
     const previous = saveDetails() ?? findQuote(id);
     if (!previous) return;

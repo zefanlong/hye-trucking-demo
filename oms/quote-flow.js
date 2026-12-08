@@ -34,8 +34,8 @@ export function quoteFlowState(quote, stale = false, now = Date.now()) {
     if (quote.query?.status === 'error' || quote.providerError) return 'error';
     return quote.rates.length ? 'expired' : 'empty';
   }
-  if (!quote.selectedRateId) return 'unselected';
-  if (!current && quote.query?.status === 'error') return 'uncertain';
+  if (quote.query?.status === 'error') return 'uncertain';
+  if (!quote.selectedRateId && !quote.acceptedRate) return 'unselected';
   return current ? 'expired' : 'unavailable';
 }
 
@@ -46,10 +46,43 @@ export function mergeQuoteBatch(quote, batch) {
     merged.set(rate.id, structuredClone(rate));
   }
   const rates = [...merged.values()];
-  const match = matchRate(quote.acceptedRate, rates);
-  return { ...quote, rates, selectedRateId: match?.id ?? quote.selectedRateId,
-    acceptedRate: sameRateTerms(quote.acceptedRate, match) ? match : quote.acceptedRate,
-    query: { ...quote.query, received: rates.length } };
+  return { ...quote, rates, query: { ...quote.query, received: rates.length } };
+}
+
+export const transitDaysMax = rate => rate?.provider
+  ? (rate.provider.transitDays ?? Infinity)
+  : (rate?.businessDays?.length ? rate.businessDays.at(-1) : Infinity);
+
+export const transitDaysMin = rate => rate?.provider
+  ? (rate.provider.transitDays ?? Infinity)
+  : (rate?.businessDays?.length ? rate.businessDays[0] : Infinity);
+
+/**
+ * Sort available sidebar alternatives for decision speed (`smart`, `price`, `speed`).
+ */
+export function sortSidebarRates(rates, sortMode = 'smart', baselineRate = null) {
+  if (!rates.length) return [];
+  if (sortMode === 'price') {
+    return [...rates].sort((a, b) => a.total - b.total || transitDaysMax(a) - transitDaysMax(b) || String(a.id).localeCompare(String(b.id)));
+  }
+  if (sortMode === 'speed') {
+    return [...rates].sort((a, b) => transitDaysMax(a) - transitDaysMax(b) || transitDaysMin(a) - transitDaysMin(b) || a.total - b.total || String(a.id).localeCompare(String(b.id)));
+  }
+  const minTotal = Math.min(...rates.map(r => r.total));
+  const minDays = Math.min(...rates.map(transitDaysMax));
+  const baseDays = transitDaysMax(baselineRate);
+  const rank = rate => {
+    const days = transitDaysMax(rate);
+    const isCheapest = rate.total === minTotal;
+    const isFastest = days === minDays && minDays < Infinity;
+    if (isCheapest && isFastest) return 0;
+    if (baselineRate && rate.total < baselineRate.total && days < baseDays && Number.isFinite(baseDays)) return 1;
+    if (isCheapest) return 2;
+    if (isFastest) return 3;
+    if (baselineRate && rate.total < baselineRate.total) return 4;
+    return 5;
+  };
+  return [...rates].sort((a, b) => rank(a) - rank(b) || a.total - b.total || transitDaysMax(a) - transitDaysMax(b) || String(a.id).localeCompare(String(b.id)));
 }
 
 export const quoteDemoScenarios = {

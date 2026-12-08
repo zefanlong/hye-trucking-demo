@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { quoteFlowState, mergeQuoteBatch, matchRate, sameRateTerms, demoQuoteBatches } from '../oms/quote-flow.js';
+import { quoteFlowState, mergeQuoteBatch, matchRate, sameRateTerms, demoQuoteBatches, sortSidebarRates } from '../oms/quote-flow.js';
 import { createQuoteQueryRunner } from '../oms/quote-query.js';
 import * as model from '../oms/model.js';
 
@@ -71,8 +71,9 @@ test('round tokens reject stale responses, retain details, and allow selecting a
   assert.equal(model.appendQuoteBatch(saved.id, first.query.id, offers), null);
   assert.equal(model.finishQuoteQuery(saved.id, first.query.id), null);
   let next = model.appendQuoteBatch(saved.id, second.query.id, offers.slice(0, 1));
-  assert.equal(model.quoteStatus(next), 'valid');
+  assert.equal(model.quoteStatus(next), 'collecting');
   next = model.chooseRate(saved.id, next.rates[0].id);
+  assert.equal(model.quoteStatus(next), 'valid');
   model.appendQuoteBatch(saved.id, second.query.id, offers.slice(1));
   const done = model.finishQuoteQuery(saved.id, second.query.id);
   assert.equal(done.selectedRateId, next.selectedRateId);
@@ -97,7 +98,9 @@ test('changed pricing basis requires renewed acceptance even when returned price
   model.updateQuote(saved.id, { shipment: { ...saved.shipment, origin: '94105' } });
   const started = model.beginQuoteQuery(saved.id);
   const next = model.appendQuoteBatch(saved.id, started.query.id, [offer]);
-  assert.equal(model.quoteStatus(next), 'changed');
+  assert.equal(model.quoteStatus(next), 'collecting');
+  const finished = model.finishQuoteQuery(saved.id, started.query.id);
+  assert.equal(model.quoteStatus(finished), 'changed');
   assert.equal(model.quoteStatus(model.chooseRate(saved.id, offer.id)), 'valid');
 }));
 
@@ -107,7 +110,8 @@ test('reload recovery ends interrupted loading without discarding returned valid
   const started = model.beginQuoteQuery(saved.id); model.appendQuoteBatch(saved.id, started.query.id, saved.rates.slice(0, 1));
   model.recoverQuoteQueries();
   const recovered = model.currentState().quotes.find(q => q.id === saved.id);
-  assert.equal(recovered.query.status, 'error'); assert.equal(model.quoteStatus(recovered), 'valid'); assert.equal(recovered.details.destinationContact, '收货联系人');
+  assert.equal(recovered.query.status, 'error'); assert.equal(model.quoteStatus(recovered), 'uncertain');
+  assert.equal(recovered.rates.length, 1); assert.equal(recovered.details.destinationContact, '收货联系人');
 }));
 
 test('runner cancellation prevents a slower old HTTP request from overwriting a newer query', async () => {
@@ -124,3 +128,27 @@ test('runner cancellation prevents a slower old HTTP request from overwriting a 
   responses[0]([rate('old', { total: 90000 })]); await sleep(1);
   assert.equal(store.rates[0].id, 'new'); assert.equal(store.rates[0].total, 20000); assert.equal(store.query.status, 'complete'); assert.equal(runner.running(store.id), false);
 });
+
+test('refresh invalidates prior selection until clean completion and sidebar sorting surfaces cheapest and fastest options', () => withState(() => {
+  let saved = model.saveQuote(model.exampleShipment());
+  saved = model.chooseRate(saved.id, saved.rates[0].id);
+  const offers = structuredClone(saved.rates);
+  const started = model.beginQuoteQuery(saved.id);
+  assert.equal(started.selectedRateId, '');
+  assert.equal(started.acceptedRate.id, offers[0].id);
+  assert.equal(model.quoteStatus(started), 'loading');
+  assert.equal(model.bookOrder(saved.id), null);
+  const mid = model.appendQuoteBatch(saved.id, started.query.id, offers);
+  assert.equal(model.quoteStatus(mid), 'collecting');
+  const finished = model.finishQuoteQuery(saved.id, started.query.id);
+  assert.equal(model.quoteStatus(finished), 'valid');
+  assert.equal(finished.selectedRateId, offers[0].id);
+
+  const baseline = rate('base', { total: 55100, businessDays: [5, 7] });
+  const cheapFaster = rate('abf', { total: 50900, businessDays: [3, 3] });
+  const fastest = rate('fwdn', { total: 55200, businessDays: [1, 1] });
+  const pricier = rate('xpo', { total: 64700, businessDays: [3, 4] });
+  assert.deepEqual(sortSidebarRates([pricier, fastest, cheapFaster], 'smart', baseline).map(r => r.id), ['abf', 'fwdn', 'xpo']);
+  assert.deepEqual(sortSidebarRates([pricier, fastest, cheapFaster], 'price', baseline).map(r => r.id), ['abf', 'fwdn', 'xpo']);
+  assert.deepEqual(sortSidebarRates([pricier, cheapFaster, fastest], 'speed', baseline).map(r => r.id), ['fwdn', 'abf', 'xpo']);
+}));

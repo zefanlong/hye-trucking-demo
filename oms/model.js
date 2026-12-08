@@ -1,5 +1,5 @@
-import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=quote-progress-1';
-import { quoteFlowState, mergeQuoteBatch, sameRateTerms, matchRate } from './quote-flow.js?v=quote-progress-1';
+import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=quote-progress-2';
+import { quoteFlowState, mergeQuoteBatch, sameRateTerms, matchRate } from './quote-flow.js?v=quote-progress-2';
 
 const liftgateHelp = '现场没有装卸平台或叉车，需要用车尾升降平台在地面和车厢之间装卸货物。';
 const limitedAccessHelp = '车辆进出受限或需要登记通行，例如工地、学校和军事基地。';
@@ -347,6 +347,9 @@ export function pricingReady(shipment) {
     && sides.every(side => postalCode(shipment[side]) && Object.hasOwn(addressTypes, addressTypeFor(shipment, side))) && cargoReady(shipment);
 }
 
+const hasDeclaration = commodity => Object.values(commodity ?? {}).some(value => Array.isArray(value) ? value.length > 0 : String(value ?? '').trim() !== '');
+const normalizedDeclarations = item => itemCommodities(item).filter(hasDeclaration);
+
 export function pricingSnapshot(shipment) {
   const stop = side => ({
     zip: postalCode(shipment[side]), type: addressTypeFor(shipment, side),
@@ -359,7 +362,7 @@ export function pricingSnapshot(shipment) {
     return { type, quantity, weight, length, width, height, ...(classes.length ? { classes } : {}) };
   });
   const equipment = isFtl ? { type: shipment.equipment, count: shipment.vehicleCount } : undefined;
-  return { origin: stop('origin'), destination: stop('destination'), items, equipment, pickupDate: shipment.pickupDate, cargoDeclarations: shipment.items.map(item => item.commodities ?? []) };
+  return { origin: stop('origin'), destination: stop('destination'), items, equipment, pickupDate: shipment.pickupDate, cargoDeclarations: shipment.items.map(normalizedDeclarations) };
 }
 
 // Form serialization may reorder declaration keys without changing their values.
@@ -390,7 +393,7 @@ export function pricingChanges(previous, current) {
   return changes;
 }
 
-export const selectedRate = quote => quote.rates.find(rate => rate.id === quote.selectedRateId);
+export const selectedRate = quote => quote?.rates?.find(rate => rate.id === quote.selectedRateId);
 const sameRate = sameRateTerms;
 
 export function quoteStatus(quote) {
@@ -442,12 +445,14 @@ function priceQuote(quote, shipment) {
   const pricedFor = pricingSnapshot(shipment);
   const changes = pricingChanges(quote.pricedFor, pricedFor);
   const rates = ratesFor(shipment, quote.id);
-  const current = matchRate(quote.acceptedRate, rates) ?? rates.find(rate => rate.id === quote.selectedRateId);
+  const baselineRate = quote.acceptedRate ?? selectedRate(quote) ?? null;
+  const baselineFor = quote.acceptedFor ?? (baselineRate ? quote.pricedFor : null);
+  const current = matchRate(baselineRate, rates) ?? rates.find(rate => rate.id === quote.selectedRateId);
   return {
     ...quote, shipment, pricedFor, rates, selectedRateId: current?.id ?? quote.selectedRateId, date: dateInZone(),
     query: undefined, providerError: '',
-    acceptedRate: sameRate(quote.acceptedRate, current) ? current : quote.acceptedRate,
-    acceptedFor: quote.acceptedFor ?? (quote.acceptedRate ? quote.pricedFor : null),
+    acceptedRate: sameRate(baselineRate, current) && !changes.length ? current : baselineRate,
+    acceptedFor: baselineFor,
     changeReason: changes.length ? changes.join('、') : quote.changeReason
   };
 }
@@ -665,6 +670,7 @@ function seed() {
   const continuing = priceQuote({ id: 'QT-DEMO-105', stage: 'details', selectedRateId: 'standard' },
     lane('160 Demo Avenue, Ontario, CA 91761', '94 Sample Way, Dallas, TX 75201', 1));
   continuing.acceptedRate = selectedRate(continuing);
+  continuing.acceptedFor = continuing.pricedFor;
   return {
     profile: {
       company: demoCompany, contact: '演示客户', email: 'shipping@example.com',
@@ -989,9 +995,10 @@ export function updateQuote(id, update) {
 export function beginQuoteQuery(id, source = 'demo') {
   const state = currentState(), quote = state.quotes.find(entry => entry.id === id);
   if (!quote || state.orders.some(order => order.quoteId === id) || !pricingReady(quote.shipment)) return null;
-  return storeQuote(state, { ...quote, rates: [], providerError: '', pricedFor: pricingSnapshot(quote.shipment),
-    acceptedRate: quote.acceptedRate ?? selectedRate(quote) ?? null,
-    acceptedFor: quote.acceptedFor ?? (quote.acceptedRate ? quote.pricedFor : null),
+  const accepted = quote.acceptedRate ?? selectedRate(quote) ?? null;
+  const acceptedFor = quote.acceptedFor ?? (accepted ? quote.pricedFor : null);
+  return storeQuote(state, { ...quote, rates: [], selectedRateId: '', providerError: '', pricedFor: pricingSnapshot(quote.shipment),
+    acceptedRate: accepted, acceptedFor,
     query: { id: idFor('RQ-'), status: 'loading', received: 0, startedAt: Date.now(), source } });
 }
 
@@ -1006,7 +1013,14 @@ export function appendQuoteBatch(id, roundId, rates) {
 export function finishQuoteQuery(id, roundId, error = '') {
   const state = currentState(), quote = state.quotes.find(entry => entry.id === id);
   if (!quote || quote.query?.id !== roundId || quote.query.status !== 'loading') return null;
-  return storeQuote(state, { ...quote, query: { ...quote.query, status: error ? 'error' : 'complete', error, finishedAt: Date.now() } });
+  const match = !error && !quote.selectedRateId ? matchRate(quote.acceptedRate, quote.rates) : null;
+  const unchangedBasis = !pricingChanges(quote.acceptedFor, quote.pricedFor).length;
+  return storeQuote(state, {
+    ...quote,
+    selectedRateId: match?.id ?? quote.selectedRateId,
+    acceptedRate: match && sameRateTerms(quote.acceptedRate, match) && unchangedBasis ? match : quote.acceptedRate,
+    query: { ...quote.query, status: error ? 'error' : 'complete', error, finishedAt: Date.now() }
+  });
 }
 
 export function recoverQuoteQueries() {
