@@ -1,14 +1,14 @@
-import { e, icon } from './html.js?v=quote-progress-4';
-import { quoteStatus, selectedRate, money, carrierProfiles, pricingChanges, pricingSnapshot } from './model.js?v=quote-progress-4';
-import { orderListDates } from './order-list.js?v=quote-progress-4';
-import { quoteDemoScenarios, sortSidebarRates, transitDaysMax } from './quote-flow.js?v=quote-progress-4';
-import { quoteProvider } from './quote-provider.js?v=quote-progress-4';
+import { e, icon } from './html.js?v=quote-progress-5';
+import { quoteStatus, selectedRate, money, carrierProfiles, pricingChanges, pricingSnapshot } from './model.js?v=quote-progress-5';
+import { orderListDates } from './order-list.js?v=quote-progress-5';
+import { quoteDemoScenarios, sortSidebarRates, transitDaysMax } from './quote-flow.js?v=quote-progress-5';
+import { quoteProvider } from './quote-provider.js?v=quote-progress-5';
 
 const SIDEBAR_RATE_LIMIT = 10;
 const names = {
   valid: '报价有效', changed: '待确认变化', unavailable: '原方案未返回', uncertain: '部分返回后超时',
   unselected: '请选择报价', loading: '正在更新', collecting: '更新中 · 已失效', empty: '暂无可用报价',
-  error: '获取失败', expired: '报价已过期', stale: '资料已变化'
+  error: '获取失败', expired: '报价已过期', stale: '待保存重算'
 };
 const sortModes = [['smart', '智能推荐'], ['price', '价格最低'], ['speed', '时效最快']];
 const sortByQuote = new Map();
@@ -36,7 +36,10 @@ function carrierLogo(rate, large = false) {
 }
 
 export function quoteRefreshControl(quote) {
-  return action(quote, 'refresh-rates', `${icon('refresh', refreshing(quote) ? 'is-spinning' : '')}<span>${refreshing(quote) ? '更新中' : '更新'}</span>`, 'link quote-refresh', refreshing(quote) ? 'disabled aria-busy="true"' : '');
+  const isStale = !refreshing(quote) && quoteStatus(quote) === 'stale';
+  const label = refreshing(quote) ? '更新中' : isStale ? '保存并重算' : '更新';
+  const cls = `link quote-refresh${isStale ? ' is-stale' : ''}`;
+  return action(quote, 'refresh-rates', `${icon('refresh', refreshing(quote) ? 'is-spinning' : '')}<span>${label}</span>`, cls, refreshing(quote) ? 'disabled aria-busy="true"' : '');
 }
 
 function skeleton(count = 3, compact = false) {
@@ -93,6 +96,7 @@ function deltaLabel(rate, baseline) {
 }
 
 function options(quote, state, usable, current, baseline) {
+  if (state === 'stale') return '';
   const validRates = available(quote);
   const candidates = usable && current ? validRates.filter(rate => rate.id !== current.id) : validRates;
   if (!candidates.length) return '';
@@ -167,31 +171,46 @@ export function quoteSidebar(quote, message = '') {
   } else {
     const staleChanges = state === 'stale' ? pricingChanges(quote.pricedFor, pricingSnapshot(quote.shipment)) : [];
     const error = quote.query?.error || quote.providerError;
+    const prevRef = accepted ?? current;
     const subtitle = state === 'loading' ? '点击更新后原方案已失效，报价将在 1–3 秒内陆续返回。'
       : state === 'collecting' ? `原选中方案已失效；已返回 ${count} 条新报价，点选下方方案可立即恢复。`
       : state === 'unavailable' ? '原选中方案本次未返回，填写内容已保留，请在下方重新点选。'
       : state === 'uncertain' ? `${error || '部分承运商响应超时'}；下方已返回的报价仍可直接选用。`
-      : state === 'stale' ? `${e(staleChanges.join('、') || '计价资料')}已变化，原方案已失效，请点击「更新」按新资料重算。`
       : state === 'expired' ? '原选中报价已过有效期，请点击「更新」或从下方另选有效方案。'
       : state === 'empty' ? '本次未获取到可用报价，已保留填写资料，可修改条件或转人工。'
       : state === 'error' ? `${e(error || '本次询价失败')}；已保留填写资料，可重试或转人工。`
       : '请从下方选定一条有效报价后继续核对订单。';
-    const invalidCard = accepted ? `<div class="quote-hero-invalid" aria-label="原选中方案（已失效）">
-      <div class="quote-invalid-tag">原选历史对照 · 已失效</div>
+    const invalidCard = prevRef ? `<div class="quote-hero-invalid" aria-label="原选中方案（已失效）">
+      <div class="quote-invalid-tag">${state === 'stale' ? '原选历史对照 · 已随条件变更失效' : '原选历史对照 · 已失效'}</div>
       <div class="quote-invalid-row">
-        ${carrierLogo(accepted, false)}
-        <div><strong>${e(carrierName(accepted))}</strong><small>${e(accepted.name)} · ${e(accepted.days)}</small></div>
-        <b class="quote-invalid-price">${money(accepted.total)}</b>
+        ${carrierLogo(prevRef, false)}
+        <div><strong>${e(carrierName(prevRef))}</strong><small>${e(prevRef.name)} · ${e(prevRef.days)}</small></div>
+        <b class="quote-invalid-price">${money(prevRef.total)}</b>
       </div>
     </div>` : '';
+    const staleChips = state === 'stale' && staleChanges.length
+      ? `<div class="quote-stale-chips" aria-label="已变动的计价因素">${staleChanges.map(item => `<span class="quote-stale-chip">${e(item)}</span>`).join('')}</div>`
+      : '';
     summary = `<div class="quote-hero-head quote-hero-state">
         <h3 class="quote-state-title">${title}</h3>
         <span class="status ${pending ? 'transit' : 'ready'}">${names[state]}</span>
       </div>
+      ${staleChips}
       ${invalidCard}
-      <p class="quote-state-description">${subtitle}</p>`;
+      ${state === 'stale' ? '' : `<p class="quote-state-description">${subtitle}</p>`}`;
   }
 
+  const staleGuide = state === 'stale' ? (() => {
+    const staleCount = pricingChanges(quote.pricedFor, pricingSnapshot(quote.shipment)).length || 1;
+    return `<div class="quote-stale-guide" role="status">
+      <strong>请保存修改并重新询价</strong>
+      <ul>
+        <li>影响运费的 ${staleCount} 项条件已变更，原报价不可用于下单。</li>
+        <li>联系人、营业时间及备注等非计价资料已自动保留。</li>
+        <li>点击下方按钮立即按最新条件获取承运商报价。</li>
+      </ul>
+    </div>${count ? `<p class="quote-stale-collapsed">原 ${count} 条旧报价已暂停选用，重算完成后将自动匹配或供您重选最新方案。</p>` : ''}`;
+  })() : '';
   const errorNotice = usable && (quote.query?.error || quote.providerError)
     ? `<div class="quote-state-notice warning" role="status"><strong>部分报价未获取成功</strong><p>${e(quote.query?.error || quote.providerError)}</p></div>`
     : '';
@@ -211,6 +230,9 @@ export function quoteSidebar(quote, message = '') {
   } else if (state === 'changed') {
     hint = '确认新的价格与条件后可继续核对';
     primary = action(quote, 'select-rate', '接受新报价', 'btn primary', `data-rate="${e(current.id)}"`);
+  } else if (state === 'stale') {
+    hint = '将保存当前提送货及货物条件，并重新向承运商询价';
+    primary = action(quote, 'refresh-rates', '保存并重新询价', 'btn primary quote-requote-btn');
   } else if (pending) {
     hint = count ? '原方案已失效 · 点选上方新报价可立即继续' : '原方案已失效 · 正在接收承运商新报价';
     primary = `<button class="btn primary" type="button" disabled>${count ? '请先在上方选定报价' : '正在获取报价…'}</button>`;
@@ -221,12 +243,12 @@ export function quoteSidebar(quote, message = '') {
     hint = '将带入当前提送货和货物信息';
     primary = action(quote, 'manual-quote', '转人工询价', 'btn primary');
   } else {
-    hint = state === 'stale' ? '已保留联系人、货物和交接资料' : '查询失败不代表没有可用承运商';
+    hint = '查询失败不代表没有可用承运商';
     primary = action(quote, 'refresh-rates', state === 'error' ? '重新获取报价' : '更新报价', 'btn primary');
   }
 
   return `<section class="quote-side-summary" aria-label="报价摘要" data-quote-state="${state}">${summary}</section>
-    <div class="quote-side-scroll" tabindex="0" role="region" aria-label="可选报价与详情">${errorNotice}
+    <div class="quote-side-scroll" tabindex="0" role="region" aria-label="可选报价与详情">${errorNotice}${staleGuide}
       ${options(quote, state, usable, current, baseline)}
       ${loading ? `<div class="quote-pending"><p role="status">${icon('refresh', 'is-spinning')} ${count ? '继续接收其余承运商报价…' : '正在联系承运商获取报价…'}</p>${skeleton(count ? 1 : 3, count > 0)}</div>` : ''}
       ${emptyBox}${message ? `<p class="quote-message" role="status">${e(message)}</p>` : ''}${demoTools(quote)}</div>

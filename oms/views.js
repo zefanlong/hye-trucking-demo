@@ -1,5 +1,5 @@
-import { orderListDates } from './order-list.js?v=quote-progress-4';
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-4';
+import { orderListDates } from './order-list.js?v=quote-progress-5';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-5';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
@@ -8,12 +8,12 @@ import {
   quoteModes, shipmentMode, quoteEntry, equipmentTypes, equipmentSummary, addressContactFields, ticketStatuses, ticketCategories, billHref,
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket
-} from './model.js?v=quote-progress-4';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-4';
-import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-4';
+} from './model.js?v=quote-progress-5';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-5';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-5';
 
-import { e, icon } from './html.js?v=quote-progress-4';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-4';
+import { e, icon } from './html.js?v=quote-progress-5';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-5';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
