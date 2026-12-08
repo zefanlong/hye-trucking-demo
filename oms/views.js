@@ -1,5 +1,5 @@
-import { orderListDates } from './order-list.js?v=quote-progress-11';
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-11';
+import { orderListDates } from './order-list.js?v=quote-progress-14';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-14';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
@@ -8,12 +8,12 @@ import {
   quoteModes, shipmentMode, quoteEntry, equipmentTypes, equipmentSummary, addressContactFields, ticketStatuses, ticketCategories, billHref,
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket
-} from './model.js?v=quote-progress-11';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-11';
-import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-11';
+} from './model.js?v=quote-progress-14';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-14';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-14';
 
-import { e, icon } from './html.js?v=quote-progress-11';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-11';
+import { e, icon } from './html.js?v=quote-progress-14';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-14';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
@@ -132,14 +132,14 @@ function stopHoursFields(details, side) {
 function stopSupplementFields(details, side) {
   const { reference, notes } = stopSupplement(details, side);
   return `<div class="stop-supplement">
-    ${field({ label: side === 'origin' ? '参考单号（提货码）' : '参考单号（送货码）', name: side + 'Reference', value: reference, attributes: 'maxlength="80"', placeholder: side === 'origin' ? '例如 PU-88291' : '例如 DEL-40912', hint: '用于司机到场核验（如 PU#、DEL#、PO# 或预约号）' })}
+    ${field({ label: '参考单号 <small class="field-label-note">用于司机到场核验（如 PU#、DEL#、PO# 或预约号）</small>', name: side + 'Reference', value: reference, attributes: 'maxlength="80"', placeholder: side === 'origin' ? '例如 PU-88291' : '例如 DEL-40912' })}
     <label class="field"><span>备注</span><textarea name="${side}Notes" rows="2" maxlength="1000" placeholder="例如进门指引、交接说明">${e(notes)}</textarea></label>
   </div>`;
 }
 function stopContactFields(details, side) {
   return `<div class="contact-fields">
     ${field({ label: side === 'origin' ? '公司或发货方' : '公司或收件方', name: side + 'Company', value: details[side + 'Company'], required: true, attributes: 'maxlength="100"' })}
-    ${field({ label: '套间/单元/月台号', name: side + 'Unit', value: details[side + 'Unit'], attributes: 'maxlength="30"', hint: '如 Ste 200、Unit B、Dock 5，无则留空' })}
+    ${field({ label: '套间/单元/月台号', name: side + 'Unit', value: details[side + 'Unit'], attributes: 'maxlength="30"', placeholder: '如 Ste 200、Unit B、Dock 5，无则留空' })}
     ${field({ label: '现场联系人', name: side + 'Contact', value: details[side + 'Contact'], required: true, attributes: 'maxlength="70"' })}
     ${field({ label: '联系邮箱', name: side + 'Email', value: details[side + 'Email'], type: 'email', required: true, attributes: 'maxlength="100"', className: 'contact-email' })}
     <div class="contact-phone">
@@ -355,7 +355,7 @@ function customStopFields(stop, side, index, count, fullShipment, units) {
           ${field({ label: '现场联系人电话', name: key + 'Phone', type: 'tel', value: stop.phone })}
           ${field({ label: '分机号', name: key + 'PhoneExtension', type: 'tel', value: stop.phoneExtension })}
         </div>
-        ${field({ label: pickup ? '参考单号（提货码）' : '参考单号（送货码）', name: key + 'Reference', value: stop.reference, attributes: 'maxlength="80"', hint: '用于司机到场核验（如 PU#、DEL#、PO# 或预约号）' })}
+        ${field({ label: '参考单号 <small class="field-label-note">用于司机到场核验（如 PU#、DEL#、PO# 或预约号）</small>', name: key + 'Reference', value: stop.reference, attributes: 'maxlength="80"' })}
         ${field({ label: '备注', name: key + 'Notes', value: stop.notes, attributes: 'maxlength="1000"' })}
       </div>
       ${serviceFields(shipment, side, '附加服务', true, key)}
@@ -975,7 +975,7 @@ function stopSupplementRows(details, side) {
   const hours = opensAt && closesAt ? `${opensAt}–${closesAt <= opensAt ? '次日 ' : ''}${closesAt}（当地）` : '';
   return [
     ['营业时间', e(hours)],
-    [side === 'origin' ? '提货码' : '送货码', e(reference)],
+    ['参考单号', e(reference)],
     ['备注', e(notes), 'stop-note']
   ].filter(([, value]) => value);
 }
@@ -1802,7 +1802,7 @@ export function addressForm(address = {}) {
       ${field({ label: '城市', name: 'city', value: address.city, required: true, attributes: 'maxlength="50"' })}
       ${field({ label: '州 (两位代码)', name: 'region', value: address.region, required: true, attributes: 'pattern="[A-Za-z]{2}" maxlength="2"', placeholder: 'CA' })}
       ${field({ label: '邮编', name: 'zip', value: address.zip, required: true, attributes: 'pattern="[0-9]{5}" maxlength="5" inputmode="numeric"', placeholder: '90001' })}
-      ${field({ label: '套间/单元/月台号', name: 'unit', value: address.unit, attributes: 'maxlength="30"', hint: '如 Ste 200、Unit B、Dock 5，无则留空' })}
+      ${field({ label: '套间/单元/月台号', name: 'unit', value: address.unit, attributes: 'maxlength="30"', placeholder: '如 Ste 200、Unit B、Dock 5，无则留空' })}
     </div>
     <h3 class="subhead address-form-heading contact">联系人</h3>
     <div class="account-fields">
