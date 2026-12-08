@@ -1,8 +1,8 @@
-import { e, icon } from './html.js?v=quote-progress-9';
-import { quoteStatus, selectedRate, money, carrierProfiles, pricingChanges, pricingSnapshot, quoteInsurance } from './model.js?v=quote-progress-9';
-import { orderListDates } from './order-list.js?v=quote-progress-9';
-import { quoteDemoScenarios, sortSidebarRates, transitDaysMax } from './quote-flow.js?v=quote-progress-9';
-import { quoteProvider } from './quote-provider.js?v=quote-progress-9';
+import { e, icon } from './html.js?v=quote-progress-10';
+import { quoteStatus, selectedRate, money, carrierProfiles, pricingChanges, pricingSnapshot } from './model.js?v=quote-progress-10';
+import { orderListDates } from './order-list.js?v=quote-progress-10';
+import { quoteDemoScenarios, sortSidebarRates, transitDaysMax } from './quote-flow.js?v=quote-progress-10';
+import { quoteProvider } from './quote-provider.js?v=quote-progress-10';
 
 const SIDEBAR_RATE_LIMIT = 10;
 const names = {
@@ -36,11 +36,7 @@ function carrierLogo(rate, large = false) {
 }
 
 export function quoteRefreshControl(quote) {
-  const state = quoteStatus(quote);
-  const isStale = !refreshing(quote) && state === 'stale';
-  if (state === 'valid' && !refreshing(quote)) {
-    return `<span class="quote-head-actions">${action(quote, 'change-rate', '更换报价', 'link quote-head-action')}${action(quote, 'refresh-rates', `${icon('refresh')}<span>更新</span>`, 'link quote-refresh')}</span>`;
-  }
+  const isStale = !refreshing(quote) && quoteStatus(quote) === 'stale';
   const label = refreshing(quote) ? '更新中' : isStale ? '保存并重算' : '更新';
   const cls = `link quote-refresh${isStale ? ' is-stale' : ''}`;
   return action(quote, 'refresh-rates', `${icon('refresh', refreshing(quote) ? 'is-spinning' : '')}<span>${label}</span>`, cls, refreshing(quote) ? 'disabled aria-busy="true"' : '');
@@ -74,36 +70,6 @@ function fees(rate) {
     : rate.provider ? [['API 总价', rate.total]] : [['运输费用', rate.freight], ['附加服务', rate.accessorial]];
   const summaryNote = rate.provider ? `API 总价 ${money(rate.total)}` : `运费 ${compactMoney(rate.freight)} · 附加 ${compactMoney(rate.accessorial)}`;
   return `<details class="quote-fees-inline" data-preserve="fees"><summary class="quote-fees-toggle"><strong>费用明细</strong><span>${e(summaryNote)}</span>${icon('chev')}</summary><dl class="quote-fees-body">${rate.reference ? `<div><dt>报价参考号</dt><dd>${e(rate.reference)}</dd></div>` : ''}${rows.map(([label, amount]) => `<div><dt>${e(label)}</dt><dd>${money(amount)}</dd></div>`).join('')}</dl></details>`;
-}
-
-function costRowsHtml(rate) {
-  const rows = rate.provider?.charges?.length ? rate.provider.charges.map(row => [row.description || row.code, row.cents])
-    : rate.provider ? [['API 总价', rate.total]] : [['运输费用', rate.freight], ['附加服务', rate.accessorial]];
-  return `<dl class="quote-valid-costs">${rows.map(([label, amount]) => `<div><dt>${e(label)}</dt><dd>${money(amount)}</dd></div>`).join('')}</dl>`;
-}
-
-function insuranceSectionHtml(quote) {
-  const insurance = quoteInsurance(quote);
-  return `<section class="quote-insurance" aria-labelledby="insurance-heading">
-    <div class="quote-insurance-head">
-      <h3 id="insurance-heading">HYE 额外保险</h3>
-      <button type="button" class="link quote-insurance-terms" data-action="insurance-terms">保险条款 ↗</button>
-    </div>
-    <p class="quote-insurance-description">直接下单适用卡车公司的基础赔付规则。货值较高时，建议加购 HYE 额外保险。</p>
-    <dl class="quote-insurance-kv">
-      <div><dt>投保货值 (USD)</dt><dd>${insurance.declaredValue ? money(insurance.declaredValue) : '<span class="is-muted">请填写货值申报</span>'}</dd></div>
-      <div><dt>保险费用</dt><dd class="is-premium">+${money(insurance.premium)}</dd></div>
-    </dl>
-    <p class="quote-insurance-note">保费与投保货值为演示数据，具体保障范围以保险条款为准。${insurance.declaredValue ? '' : '填写货物明细中的货值申报后可投保下单。'}</p>
-  </section>`;
-}
-
-function checkoutButtonsHtml(quote, rate) {
-  const insurance = quoteInsurance(quote);
-  return `<div class="quote-order-actions">
-    <button type="submit" form="details-form" name="checkout" value="direct" class="btn quote-order-direct"><b>直接下单</b><span>${money(rate.total)}</span></button>
-    <button type="submit" form="details-form" name="checkout" value="insured" class="btn primary quote-order-insured"${insurance.available ? '' : ' disabled'}><b>投保下单</b><span>${money(rate.total + insurance.premium)} · 含保费</span></button>
-  </div>`;
 }
 
 function badgeFor(rate, minTotal, minDays, baseline, pending) {
@@ -177,35 +143,7 @@ export function quoteSidebar(quote, message = '') {
   }[state];
 
   let summary = '';
-  let validCardFlow = '';
-  if (state === 'valid' && current) {
-    const eta = compactEta(orderListDates({ ...quote, rate: current }).delivery.date);
-    const expires = Number.isFinite(current.expiresAt) ? new Intl.DateTimeFormat('zh-CN', {
-      month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-    }).format(new Date(current.expiresAt)) : '待确认';
-    validCardFlow = `<section class="quote-side-summary is-valid-card" aria-label="报价摘要" data-quote-state="valid">
-      <div class="quote-valid-carrier">
-        ${carrierLogo(current, true)}
-        <div class="quote-valid-carrier-info">
-          <strong>${e(carrierName(current))}</strong>
-          ${current.reference ? `<small title="${e(current.reference)}">${e(current.reference)}</small>` : ''}
-        </div>
-        <span class="status paid">${names.valid}</span>
-      </div>
-      <p class="quote-valid-service">${e(current.name)}</p>
-      <div class="quote-valid-total">
-        <span>${current.provider ? '沙盒报价合计 (USD)' : '运输费用合计 (USD)'}</span>
-        <strong>${money(current.total)}</strong>
-      </div>
-      <dl class="quote-valid-schedule">
-        <div><dt>预计时效</dt><dd>${e(current.days)}</dd></div>
-        <div><dt>预计送达</dt><dd>${eta ? e(eta) : '待确认'}</dd></div>
-        <div><dt>有效至</dt><dd>${e(expires)}</dd></div>
-      </dl>
-      ${costRowsHtml(current)}
-      ${current.provider ? '' : insuranceSectionHtml(quote)}
-    </section>`;
-  } else if (usable) {
+  if (usable) {
     const eta = orderListDates({ ...quote, rate: current }).delivery.date;
     const expires = Number.isFinite(current.expiresAt) ? new Intl.DateTimeFormat('zh-CN', {
       month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
@@ -221,7 +159,7 @@ export function quoteSidebar(quote, message = '') {
           <strong>${e(carrierName(current))}</strong>
           <small title="${e(current.name)}">${e(current.name)}</small>
         </div>
-        <span class="status ready">${names[state]}</span>
+        <span class="status ${state === 'valid' ? 'paid' : 'ready'}">${names[state]}</span>
       </div>
       <div class="quote-hero-primary">
         <div class="quote-hero-price"><strong>${money(current.total)}</strong><span>USD</span></div>
@@ -285,12 +223,9 @@ export function quoteSidebar(quote, message = '') {
     if (current.provider && !current.provider.bookingHandle) {
       hint = '需更新报价，建立本机沙盒订单快照';
       primary = action(quote, 'refresh-rates', '更新报价后核对', 'btn primary', loading ? 'disabled' : '');
-    } else if (current.provider) {
-      hint = loading ? '已选新报价可用，无需等待其他报价' : '报价有效，可继续核对沙盒订单';
-      primary = '<button type="submit" class="btn primary" form="details-form">核对沙盒订单</button>';
     } else {
-      hint = '确认下单后，按所选方案从余额扣款。';
-      primary = checkoutButtonsHtml(quote, current);
+      hint = loading ? '已选新报价可用，无需等待其他报价' : '报价有效，可继续核对订单';
+      primary = `<button type="submit" class="btn primary" form="details-form">${current.provider ? '核对沙盒订单' : '核对订单'}</button>`;
     }
   } else if (state === 'changed') {
     hint = '确认新的价格与条件后可继续核对';
@@ -312,10 +247,10 @@ export function quoteSidebar(quote, message = '') {
     primary = action(quote, 'refresh-rates', state === 'error' ? '重新获取报价' : '更新报价', 'btn primary');
   }
 
-  return `${summary ? `<section class="quote-side-summary" aria-label="报价摘要" data-quote-state="${state}">${summary}</section>` : ''}
-    <div class="quote-side-scroll" tabindex="0" role="region" aria-label="报价详情与可选方案">${validCardFlow}${errorNotice}${staleGuide}
+  return `<section class="quote-side-summary" aria-label="报价摘要" data-quote-state="${state}">${summary}</section>
+    <div class="quote-side-scroll" tabindex="0" role="region" aria-label="可选报价与详情">${errorNotice}${staleGuide}
       ${options(quote, state, usable, current, baseline)}
       ${loading ? `<div class="quote-pending"><p role="status">${icon('refresh', 'is-spinning')} ${count ? '继续接收其余承运商报价…' : '正在联系承运商获取报价…'}</p>${skeleton(count ? 1 : 3, count > 0)}</div>` : ''}
       ${emptyBox}${message ? `<p class="quote-message" role="status">${e(message)}</p>` : ''}${demoTools(quote)}</div>
-    <footer class="quote-side-footer${state === 'valid' && !current?.provider ? ' is-checkout' : ''}">${hint ? `<p class="quote-checkout-note">${hint}</p>` : ''}${primary}</footer>`;
+    <footer class="quote-side-footer"><p>${hint}</p>${primary}</footer>`;
 }

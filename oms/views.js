@@ -1,5 +1,5 @@
-import { orderListDates } from './order-list.js?v=quote-progress-9';
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-9';
+import { orderListDates } from './order-list.js?v=quote-progress-10';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-10';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
@@ -8,12 +8,12 @@ import {
   quoteModes, shipmentMode, quoteEntry, equipmentTypes, equipmentSummary, addressContactFields, ticketStatuses, ticketCategories, billHref,
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket
-} from './model.js?v=quote-progress-9';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-9';
-import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-9';
+} from './model.js?v=quote-progress-10';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-10';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-10';
 
-import { e, icon } from './html.js?v=quote-progress-9';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-9';
+import { e, icon } from './html.js?v=quote-progress-10';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-10';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
@@ -782,36 +782,68 @@ function quickRates(quote, state) {
   </div>`;
 }
 
+const compactDate = value => (value ? value.replace(/^\d{4}-/, '').replace('-', '/') : '');
+const compactValidUntil = rate => rate.expiresAt
+  ? new Intl.DateTimeFormat('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(rate.expiresAt)
+  : '需更新';
+
+function reviewInsuranceSection(quote) {
+  const insurance = quoteInsurance(quote);
+  return `<section class="quote-insurance" aria-labelledby="insurance-heading">
+    <div class="quote-insurance-head">
+      <h3 id="insurance-heading">HYE 额外保险</h3>
+      <details class="quote-insurance-terms-box"><summary class="link quote-insurance-terms">保险条款 ↗</summary><div class="quote-insurance-terms-body"><p>卡车公司基础赔付通常按重量或货物分类限额赔偿；加购 HYE 额外保险后，演示订单按申报货值（USD）提供足额保障参考，固定加收保费 ${money(insurance.premium)}。</p><p class="note">本页面展示保费与条款为演示用途，不构成真实商业保险合同。</p></div></details>
+    </div>
+    <p class="quote-insurance-description">直接下单适用卡车公司的基础赔付规则。货值较高时，建议加购 HYE 额外保险。</p>
+    <dl class="quote-insurance-kv">
+      <div><dt>投保货值 (USD)</dt><dd>${insurance.declaredValue ? money(insurance.declaredValue) : '<span class="is-muted">请填写货值申报</span>'}</dd></div>
+      <div><dt>保险费用</dt><dd class="is-premium">+${money(insurance.premium)}</dd></div>
+    </dl>
+    <p class="quote-insurance-note">保费与投保货值为演示数据，具体保障范围以保险条款为准。${insurance.declaredValue ? '' : '请先在货物明细填写货值申报。'}</p>
+  </section>`;
+}
+
 export function quoteSummary(quote, message = '', review = false) {
   if (!review) return quoteSidebar(quote, message);
   const state = quoteStatus(quote);
   const current = selectedRate(quote);
-  const selected = state === 'valid' ? current : quote.acceptedRate ?? current;
-  const insurance = quote.checkoutInsured && !selected?.provider ? quoteInsurance(quote) : null;
-  const rate = selected && insurance ? { ...selected, total: selected.total + insurance.premium, insuranceFee: insurance.premium } : selected;
+  const rate = state === 'valid' ? current : quote.acceptedRate ?? current;
   const titles = { valid: '报价有效', stale: '报价待更新', expired: '报价已过期', changed: '报价有变化', unavailable: '原报价不可用', unselected: '请选择报价', uncertain: '原方案待确认', loading: '正在获取报价', collecting: '报价陆续返回', empty: '暂无可用报价', error: '报价获取失败' };
   const priceChange = state === 'changed' && current && rate;
-  const arrival = rate ? arrivalText(quote, rate) : '';
-  const timing = rate ? [['预计时效', e(rate.days)], ['预计送达', e(arrival)], ['有效至', e(validUntil(rate))]] : [];
-  const breakdown = rate ? detailList(timing) + feeBreakdown(rate, true) : '';
-  const compactPrice = rate ? `<div class="quote-total"><span class="note">预计合计 (USD)</span><strong>${money(rate.total)}</strong><p class="note">${e(rate.days)}${quote.shipment.pickupDate && rate.businessDays?.length ? ' · 预计 ' + e(arrival) + ' 送达' : ''}</p></div>
-    <details class="quote-fees"><summary class="sub-disclosure"><strong>费用明细与有效期</strong>${icon('chev')}</summary><div class="quote-fees-body">${breakdown}</div></details>` : '';
-  const reviewPrice = rate ? `<div class="review-price"><span class="note">${rate.provider ? '沙盒确认金额 (USD)' : state === 'valid' ? '本次扣款金额 (USD)' : '已选报价合计 (USD)'}</span><strong>${money(rate.total)}</strong></div>
+  const rawArrival = rate ? arrivalText(quote, rate) : '';
+  const deliveryShort = rate?.provider ? rawArrival : compactDate(orderListDates({ ...quote, rate }).delivery.date) || rawArrival;
+  const timing = rate ? [['预计时效', e(rate.days)], ['预计送达', e(deliveryShort || '待确认')], ['有效至', e(compactValidUntil(rate))]] : [];
+  const priceLabel = rate?.provider ? '沙盒确认金额 (USD)' : '运输费用合计 (USD)';
+  const reviewPrice = rate ? `<div class="review-price"><span class="note">${priceLabel}</span><strong>${money(rate.total)}</strong></div>
     ${detailList(timing, 'review-rate-timing')}${detailList(feeRows(rate), 'fees review-fees')}` : '';
-  return `
-    <div class="detail-block">
+  const insurance = rate && !rate.provider ? quoteInsurance(quote) : null;
+  const footer = rate?.provider
+    ? (rate.provider.bookingHandle
+      ? `<footer class="review-quote-footer"><p class="notice">仅提交 WARP 测试环境订单。供应商可能返回待付款；OMS 独立测试账本仅在非待付款订单上记账，HYE 客户余额不变。</p><button class="btn primary" type="button" data-action="confirm-booking" data-quote="${e(quote.id)}"${state === 'valid' ? '' : ' disabled'}>确认沙盒下单及测试结算 ${money(rate.total)}</button></footer>`
+      : `<footer class="review-quote-footer"><p class="notice">请更新报价以建立服务端沙盒订单快照。线上正式下单仍未开放。</p><button class="btn primary" type="button" disabled>更新报价后可沙盒下单</button></footer>`)
+    : `<footer class="review-quote-footer">
+        <p class="quote-checkout-note">确认下单后，按所选方案从余额扣款。</p>
+        <div class="quote-order-actions">
+          <button type="button" class="btn quote-order-direct" data-action="confirm-booking" data-quote="${e(quote.id)}" data-insured="false"${state === 'valid' && rate ? '' : ' disabled'}><b>直接下单</b><span>${rate ? money(rate.total) : '—'}</span></button>
+          <button type="button" class="btn primary quote-order-insured" data-action="confirm-booking" data-quote="${e(quote.id)}" data-insured="true"${state === 'valid' && insurance?.available ? '' : ' disabled'}><b>投保下单</b><span>${rate ? `${money(rate.total + insurance.premium)} · 含保费` : '—'}</span></button>
+        </div>
+      </footer>`;
+  return `<div class="review-quote-body">
+      <header class="review-quote-head">
+        <h3 class="subhead" id="review-quote-heading">报价与费用</h3>
+        <div class="review-quote-links">
+          <button type="button" class="link" data-action="change-rate" data-quote="${e(quote.id)}">更换报价</button>
+          <button type="button" class="link" data-action="refresh-rates" data-quote="${e(quote.id)}">更新报价</button>
+        </div>
+      </header>
       <div class="panel-head">${rate ? carrierIdentity(rate) : ''}<span class="status ${state === 'valid' ? 'paid' : 'ready'}">${titles[state]}</span></div>
-      ${rate ? `<p class="note">${e(rate.name)}</p>` : ''}
-      ${review ? reviewPrice : compactPrice}
+      ${rate ? `<p class="review-service-name">${e(rate.name)}</p>` : ''}
+      ${reviewPrice}
       ${priceChange ? `<div class="notice price-change"><strong>${rate.total === current.total ? '费用或时效已更新 · ' + money(current.total) : money(rate.total) + ' → ' + money(current.total)}</strong><span>${e(quote.changeReason ? '已复核 · ' + quote.changeReason : '报价条件有变化')}</span><button type="button" class="btn primary small" data-action="select-rate" data-quote="${e(quote.id)}" data-rate="${e(current.id)}">接受新报价</button></div>` : ''}
       ${message ? '<p class="note" role="status">' + e(message) + '</p>' : ''}
-      ${rateActions(quote, review)}
+      ${insurance ? reviewInsuranceSection(quote) : ''}
     </div>
-    ${rate?.provider ? (rate.provider.bookingHandle
-      ? (review ? `<p class="notice">仅提交 WARP 测试环境订单。供应商可能返回待付款；OMS 独立测试账本仅在非待付款订单上记账，HYE 客户余额不变。</p><button class="btn primary" type="button" data-action="confirm-booking" data-quote="${e(quote.id)}"${state === 'valid' ? '' : ' disabled'}>确认沙盒下单及测试结算 ${money(rate.total)}</button>` : '<p class="note">已启用 WARP 沙盒下单，请补全联系人和当地时间窗口。</p>' + quickRates(quote, state) + '<button class="btn primary" type="submit" form="details-form">核对沙盒订单</button>')
-      : '<p class="notice">请更新报价以建立服务端沙盒订单快照。线上正式下单仍未开放。</p><button class="btn primary" type="button" disabled>更新报价后可沙盒下单</button>') : review
-      ? `<p class="note">确认下单时按所选报价扣款。本页面仅模拟扣款。</p><button class="btn primary" type="button" data-action="confirm-booking" data-quote="${e(quote.id)}"${state === 'valid' ? '' : ' disabled'}>确认下单并扣款</button>`
-      : quickRates(quote, state) + '<button class="btn primary" type="submit" form="details-form">核对订单</button>'}`;
+    ${footer}`;
 }
 
 export function cargoTotalsText(shipment, units) {
@@ -921,7 +953,7 @@ export function detailsView(quote, addresses, units) {
         <p id="details-error" class="error" role="alert"></p>
       </form>
       <aside class="panel selected-quote" aria-labelledby="selected-heading">
-        <header class="panel-head ruled"><h2 id="selected-heading" class="panel-title">报价与费用</h2><span id="quote-refresh-control">${quoteRefreshControl(quote)}</span></header>
+        <header class="panel-head ruled"><h2 id="selected-heading" class="panel-title">报价确认</h2><span id="quote-refresh-control">${quoteRefreshControl(quote)}</span></header>
         <div id="selected-quote-body" class="quote-sidebar-content">${quoteSummary(quote)}</div>
       </aside>
     </div>`;
@@ -1009,7 +1041,7 @@ export function confirmationView(quote, message = '') {
       <div class="review-stops">${shipmentStopCard(shipment, details, 'origin', 'review')}${shipmentStopCard(shipment, details, 'destination', 'review')}</div>
       ${shipmentCargoCard(shipment, details, 'review')}
     </div>
-    <section class="panel panel-inset detail-block review-quote" aria-labelledby="review-quote-heading"><h3 class="subhead" id="review-quote-heading">报价与费用</h3>${quoteSummary(quote, message, true)}</section>
+    <section class="panel panel-inset review-quote" aria-labelledby="review-quote-heading">${quoteSummary(quote, message, true)}</section>
   </div>`;
 }
 
