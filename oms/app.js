@@ -1,41 +1,42 @@
-import { sortOrderList } from './order-list.js?v=quote-progress-22';
-import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-22';
+import { sortOrderList } from './order-list.js?v=quote-progress-23';
+import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-23';
 import {
   currentState, emptyShipment, exampleShipment, emptyItem, saveQuote, refreshQuote, saveWarpQuote, bookOrder, recordSandboxOrder, saveProfile,
   saveAddress, removeAddress, postalCode, addressValue, unitSettings, dateInZone, billingRecords, billHref, money, billStatusText, billAmountLabel, rebillMethodText, collectRebillEarly, walletSnapshot, rechargeWallet, walletRechargeAmount, walletKinds,
   displayMeasurement, updateQuote, chooseRate, quoteStatus, pricingReady, detailsReady, hasStreetAddress,
   addressTypes, shortAddress, stopDetailsReady, cargoReady, emptyCommodity, itemCommodities, hazardDeclarationsReady, stopHoursReady,
   shipmentMode, quoteEntry, quoteModes, orderTypes, orderType, orderRoute, orderRecordHref, saveCustomRequest, addressContactFields, createDemoApiKey, revokeDemoApiKey,
-  pricingChanges, pricingSnapshot, forkSharedQuote, totals, packaging,
+  pricingChanges, pricingSnapshot, forkSharedQuote, totals, packaging, toggleQuoteStar,
   createTicket, updateTicket, caseTypes, caseKind, caseRoute, caseHref, caseCategory, latestCase, validateCase,
   canClaimOrder, canReorderOrder, prepareOrderReorder, canRequestOrderChange, editableOrderStops, planOrderChange, planOrderCargoChange, planOrderCancellation, submitOrderChange,
   emptyCustomStop, customShipmentStops, customCargoRoute, customCargoIdentities, exampleCustomShipment, customRequestStatus, customChangeTicket, submitCustomRequestChange, simulateCustomResponse, bookCustomRequest
-} from './model.js?v=quote-progress-22';
-import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-22';
-import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-22';
+} from './model.js?v=quote-progress-23';
+import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-23';
+import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-23';
 import {
   quoteView, ratesView, ordersView, billingView, accountView, accountTabs, walletContent, walletRows, walletRechargeForm, walletRechargeConfirmation, dashboardView, campaignDetails, orderRows, billRows, billDetail,
   addressRows, addressForm, icon, e, detailsView, quoteSummary, confirmationView, carrierQuotes, workflowHeader,
   cargoEditor, cargoTotalsText, cargoItemMetrics, serviceSelectionText, compareRates, orderDetail, customQuoteView, customRecordsView, customInquiryNavigation, customRequestSnapshot, customChangeComparison,
   apiKeyForm, apiKeyResult, ticketRows, ticketDetail, ticketsView, ticketForm, caseForm, caseChargeOptions, paginationControls, pageSizes, quoteAssistantForm, quoteAssistantResult,
   quoteQueryNotice, quoteRefreshControl, deliveryGuide,
-  shareQuoteDialog, importShareDialog, receiveShareDialog, guestShareView, authView, quoteHistoryDialog,
+  shareQuoteDialog, importShareDialog, receiveShareDialog, guestShareView, authView,
+  quoteHistoryDialog, filterQuoteHistory, quoteHistoryTabsMarkup, quoteHistoryResultsMarkup,
   orderChangeEditor, orderChangeReview, orderCancellationForm, customRouteSummary, customStopLabel, customStopCargo
-} from './views.js?v=quote-progress-22';
+} from './views.js?v=quote-progress-23';
 import {
   createShareSnapshot, resolveShareInput, decodeShareToken,
   isClientAuthenticated, setClientAuthenticated, savePendingShareToken, readPendingShareToken
-} from './quote-share.js?v=quote-progress-22';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-22';
-import { renderRouteMap } from './route-map.js?v=quote-progress-22';
-import { orderDocument } from './order-documents.js?v=quote-progress-22';
-import { bindAddressSuggestions } from './address-search.js?v=quote-progress-22';
-import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-22';
-import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-22';
-import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-22';
-import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-22';
-import { quoteProvider } from './quote-provider.js?v=quote-progress-22';
-import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-22';
+} from './quote-share.js?v=quote-progress-23';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-23';
+import { renderRouteMap } from './route-map.js?v=quote-progress-23';
+import { orderDocument } from './order-documents.js?v=quote-progress-23';
+import { bindAddressSuggestions } from './address-search.js?v=quote-progress-23';
+import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-23';
+import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-23';
+import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-23';
+import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-23';
+import { quoteProvider } from './quote-provider.js?v=quote-progress-23';
+import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-23';
 
 const workspace = document.querySelector('#workspace');
 const workspaceScrolls = () => getComputedStyle(workspace).overflowY === 'auto';
@@ -80,6 +81,21 @@ let activeAccountTab = 'profile';
 let walletRechargeDraft;
 let pendingShareContext = null;
 let lastCreatedShare = null;
+let quoteHistoryState = { filter: 'all', query: '' };
+
+function refreshQuoteHistoryDialog() {
+  const root = dialog.querySelector('.quote-history-dialog');
+  if (!root) return;
+  const state = currentState();
+  const { filter, query } = quoteHistoryState;
+  root.dataset.historyFilter = filter;
+  const result = filterQuoteHistory(state.quotes, state.orders, { filter, query });
+  root.querySelector('#quote-history-tabs').innerHTML = quoteHistoryTabsMarkup(result.counts, filter);
+  root.querySelector('#quote-history-count').textContent = filter === 'starred'
+    ? `共 ${result.rows.length} 条收藏`
+    : `最近一周共 ${result.rows.length} 条`;
+  root.querySelector('#quote-history-results').innerHTML = quoteHistoryResultsMarkup(result, state.profile.units, { filter, query });
+}
 
 async function copyShareText(text, fallbackInput, statusNode, successMessage) {
   try {
@@ -1661,12 +1677,26 @@ const actions = {
   },
   'open-quote-history'() {
     const state = currentState();
-    showDialog('完整询价历史', quoteHistoryDialog(state.quotes, state.orders, state.profile.units, 'all'), 'history');
+    quoteHistoryState = { filter: 'all', query: '' };
+    showDialog('近一周询价历史', quoteHistoryDialog(state.quotes, state.orders, state.profile.units, quoteHistoryState), 'history');
   },
   'filter-quote-history'({ filter }) {
-    const state = currentState();
-    const body = dialog.querySelector('.detail-body');
-    if (body) body.innerHTML = quoteHistoryDialog(state.quotes, state.orders, state.profile.units, filter);
+    quoteHistoryState = { ...quoteHistoryState, filter };
+    refreshQuoteHistoryDialog();
+  },
+  'toggle-quote-star'({ quote: id }) {
+    const updated = toggleQuoteStar(id);
+    if (!updated) return;
+    const headerBtn = breadcrumb.querySelector(`.workflow-star-btn[data-quote="${CSS.escape(id)}"]`);
+    if (headerBtn) {
+      headerBtn.classList.toggle('is-starred', Boolean(updated.starred));
+      headerBtn.setAttribute('aria-pressed', String(Boolean(updated.starred)));
+      const text = updated.starred ? '取消收藏' : '收藏此询价';
+      headerBtn.title = text;
+      headerBtn.setAttribute('aria-label', text);
+    }
+    if (dialog.open && dialog.querySelector('.quote-history-dialog')) refreshQuoteHistoryDialog();
+    notify(updated.starred ? '已收藏该询价，将长期保留在「已收藏」中' : '已取消收藏');
   },
   'confirm-import-share'() {
     const context = pendingShareContext;
@@ -2032,6 +2062,11 @@ dialog.addEventListener('change', event => {
 });
 
 dialog.addEventListener('input', event => {
+  if (event.target.matches('input[name="historyQuery"]')) {
+    quoteHistoryState = { ...quoteHistoryState, query: event.target.value };
+    refreshQuoteHistoryDialog();
+    return;
+  }
   const form = event.target.closest('[data-order-change-form], #cancel-order-form');
   if (form) {
     form.querySelector('[data-order-change-error]').textContent = '';

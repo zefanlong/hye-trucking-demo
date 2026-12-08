@@ -4,7 +4,7 @@ import {
   createShareSnapshot, decodeShareToken, formatShareSummary,
   isClientAuthenticated, maskShareSnapshot, resolveShareInput, setClientAuthenticated
 } from '../oms/quote-share.js';
-import { currentState, exampleShipment, forkSharedQuote, saveQuote, chooseRate, updateQuote } from '../oms/model.js';
+import { currentState, dateInZone, exampleShipment, forkSharedQuote, isRecentQuote, saveQuote, chooseRate, toggleQuoteStar, updateQuote } from '../oms/model.js';
 
 function memoryStorage() {
   const map = new Map();
@@ -134,4 +134,41 @@ test('guestShareView strips PII from rendered HTML and exposes login/register CT
   assert.equal(isClientAuthenticated(storage), false);
   setClientAuthenticated(true, storage);
   assert.equal(isClientAuthenticated(storage), true);
+});
+
+test('quote history limits recent tabs to last 7 days, supports search, and keeps starred quotes permanently', async () => {
+  globalThis.document = { addEventListener() {} };
+  const { filterQuoteHistory, quoteHistoryDialog } = await import('../oms/views.js').finally(() => { delete globalThis.document; });
+  const recentQuote = saveQuote({
+    ...exampleShipment(),
+    origin: '100 Fresh Rd, Seattle, WA 98101',
+    destination: '200 Modern Ave, Denver, CO 80202'
+  });
+  const oldDay = dateInZone('America/Los_Angeles', -14);
+  const oldStarred = toggleQuoteStar(saveQuote({
+    ...exampleShipment(),
+    origin: '500 Vintage Blvd, Miami, FL 33101',
+    destination: '600 Historic Way, Atlanta, GA 30301'
+  }).id);
+  const oldQuotesList = currentState().quotes.map(q => q.id === oldStarred.id ? { ...q, date: oldDay } : q);
+  const mutatedOld = oldQuotesList.find(q => q.id === oldStarred.id);
+  assert.equal(isRecentQuote(recentQuote), true);
+  assert.equal(isRecentQuote(mutatedOld), false);
+
+  const allRecent = filterQuoteHistory(oldQuotesList, currentState().orders, { filter: 'all', query: '' });
+  assert.equal(allRecent.rows.some(q => q.id === mutatedOld.id), false);
+  assert.equal(allRecent.rows.some(q => q.id === recentQuote.id), true);
+
+  const searched = filterQuoteHistory(oldQuotesList, currentState().orders, { filter: 'all', query: 'Seattle 80202' });
+  assert.equal(searched.rows.some(q => q.id === recentQuote.id), true);
+  assert.equal(searched.rows.every(q => q.id !== 'QT-DEMO-104'), true);
+
+  const starredResult = filterQuoteHistory(oldQuotesList, currentState().orders, { filter: 'starred', query: 'Miami' });
+  assert.equal(starredResult.rows.length, 1);
+  assert.equal(starredResult.rows[0].id, mutatedOld.id);
+
+  const dialogHtml = quoteHistoryDialog(oldQuotesList, currentState().orders, 'imperial', { filter: 'starred', query: '' });
+  assert.ok(dialogHtml.includes('已收藏'));
+  assert.ok(dialogHtml.includes('超过7天'));
+  assert.ok(dialogHtml.includes('name="historyQuery"'));
 });

@@ -1,5 +1,5 @@
-import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=quote-progress-22';
-import { quoteFlowState, mergeQuoteBatch, sameRateTerms, matchRate } from './quote-flow.js?v=quote-progress-22';
+import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=quote-progress-23';
+import { quoteFlowState, mergeQuoteBatch, sameRateTerms, matchRate } from './quote-flow.js?v=quote-progress-23';
 
 const liftgateHelp = '现场没有装卸平台或叉车，需要用车尾升降平台在地面和车厢之间装卸货物。';
 const limitedAccessHelp = '车辆进出受限或需要登记通行，例如工地、学校和军事基地。';
@@ -988,6 +988,25 @@ export function forkSharedQuote(snapshot) {
     }
   };
   return storeQuote(state, created);
+}
+
+export function isRecentQuote(quote, referenceDay = dateInZone(defaultZone)) {
+  const day = calendarDate(referenceDay);
+  if (!day) return true;
+  day.setUTCDate(day.getUTCDate() - 7);
+  const cutoff = day.toISOString().slice(0, 10);
+  if (quote?.date) return quote.date >= cutoff;
+  if (quote?.sharedFrom?.claimedAt) return quote.sharedFrom.claimedAt >= Date.now() - 7 * 86400000;
+  return true;
+}
+
+export function toggleQuoteStar(id) {
+  const state = currentState();
+  const target = state.quotes.find(entry => entry.id === id);
+  if (!target) return null;
+  const updated = { ...target, starred: !target.starred };
+  persist({ ...state, quotes: state.quotes.map(entry => entry.id === id ? updated : entry) });
+  return updated;
 }
 
 export function warpQuoteRates(provider) {

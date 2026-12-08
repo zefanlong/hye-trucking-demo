@@ -131,6 +131,11 @@ button:disabled { cursor: default; }
 .workflow-share-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 3px 9px; border: 1px solid #c5d4ea; border-radius: 6px; background: #f4f8ff; color: #19478d; font-size: 12px; font-weight: 600; white-space: nowrap; transition: background .15s, border-color .15s, color .15s; }
 .workflow-share-btn:hover { background: #e8f0ff; border-color: #93b3e6; color: #0c44b8; }
 .workflow-share-btn .icon { width: 13px; height: 13px; }
+.workflow-star-btn { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: #fff; color: #71859f; transition: border-color .15s, background .15s, color .15s; }
+.workflow-star-btn:hover { border-color: #cbd5e1; background: #f8fafc; color: #334155; }
+.workflow-star-btn .icon { width: 14px; height: 14px; }
+.workflow-star-btn.is-starred { border-color: #f6cc7a; background: #fffbeb; color: #d97706; }
+.workflow-star-btn.is-starred .icon { fill: #f59e0b; stroke: #d97706; }
 .workflow-active .portal-label { display: none; }
 .portal-label { color: var(--muted); padding-left: 15px; border-left: 1px solid var(--border); font-size: 12px; }
 .topbar-actions { white-space: nowrap; }
@@ -1913,26 +1918,44 @@ body.guest-view-active .sidebar, body.guest-view-active .mobile-menu, body.guest
   .workflow-share-btn { padding-inline: 7px; font-size: 11px; min-height: 24px; }
 }
 
-/* Full quote history dialog triggered from sidebar heading. */
-.quote-history-dialog { gap: 12px; }
-.quote-history-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+/* Recent week quote history & starred quotes dialog. */
+.quote-history-dialog { gap: 10px; }
+.quote-history-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; }
 .quote-history-tabs { border-bottom: 0; padding: 0; }
+.quote-history-tabs button { display: inline-flex; align-items: center; gap: 5px; }
+.quote-history-tabs button .icon { width: 13px; height: 13px; color: #d97706; }
+.quote-history-tabs button[aria-selected="true"] .icon { fill: #f59e0b; stroke: #d97706; }
 .quote-history-tabs span { font-size: 11px; opacity: .75; font-variant-numeric: tabular-nums; }
-.quote-history-list { display: grid; gap: 8px; max-height: min(62dvh, 520px); overflow: hidden auto; padding-right: 2px; }
-.quote-history-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 9px; background: #fbfcfe; transition: border-color .15s, background .15s; }
+.quote-history-controls { display: flex; flex: 1 1 280px; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
+.quote-history-search { position: relative; flex: 1 1 240px; max-width: 340px; min-width: 170px; display: block; }
+.quote-history-search .icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: #7a8da5; pointer-events: none; }
+.quote-history-search input { width: 100%; height: 32px; padding: 5px 10px 5px 28px; border: 1px solid var(--field-border); border-radius: 7px; background: #fff; font-size: 12.5px; color: var(--ink); }
+.quote-history-search input:focus-visible { border-color: var(--blue); outline: 2px solid rgba(12, 85, 237, .16); outline-offset: 0; }
+.quote-history-count { white-space: nowrap; flex: none; }
+.quote-history-scope { margin: -2px 0 0; font-size: 11.5px; }
+.quote-history-list { display: grid; gap: 8px; max-height: min(58dvh, 490px); overflow: hidden auto; padding-right: 2px; }
+.quote-history-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 13px; border: 1px solid var(--border); border-radius: 9px; background: #fbfcfe; transition: border-color .15s, background .15s; }
 .quote-history-row:hover { border-color: #b7cadf; background: #fff; }
-.quote-history-main { display: grid; gap: 5px; min-width: 0; }
+.quote-star-btn { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid #dce5f0; border-radius: 7px; background: #fff; color: #8396ad; transition: border-color .15s, background .15s, color .15s; }
+.quote-star-btn:hover { border-color: #c7d5e6; background: #f8fafc; color: #475569; }
+.quote-star-btn .icon { width: 15px; height: 15px; }
+.quote-star-btn.is-starred { border-color: #f6cc7a; background: #fffbeb; color: #d97706; }
+.quote-star-btn.is-starred .icon { fill: #f59e0b; stroke: #d97706; }
+.quote-history-main { flex: 1; display: grid; gap: 5px; min-width: 0; }
 .quote-history-route { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .quote-history-route strong { font-size: 14px; color: var(--ink); }
 .quote-history-mode { padding: 1px 6px; border-radius: 4px; background: #e8eef6; color: #364b65; font-size: 11px; font-weight: 600; }
 .quote-history-shared { padding: 1px 6px; border-radius: 4px; background: #e0f2fe; color: #0369a1; font-size: 11px; font-weight: 600; }
+.quote-history-aged { padding: 1px 6px; border-radius: 4px; background: #f1f5f9; color: #475569; font-size: 11px; font-weight: 500; }
 .quote-history-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: var(--muted); }
 .quote-history-meta code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: #364f6d; }
 .quote-history-side { display: flex; align-items: center; gap: 12px; flex: none; }
 .quote-history-price { display: grid; justify-items: end; text-align: right; }
 .quote-history-price strong { font-size: 15px; font-variant-numeric: tabular-nums; color: #162d4b; }
 @media (max-width: 640px) {
-  .quote-history-row { flex-direction: column; align-items: stretch; gap: 10px; }
-  .quote-history-side { justify-content: space-between; }
+  .quote-history-controls { flex-basis: 100%; justify-content: space-between; }
+  .quote-history-search { max-width: none; }
+  .quote-history-row { flex-wrap: wrap; gap: 10px; }
+  .quote-history-side { width: 100%; justify-content: space-between; padding-left: 42px; }
   .quote-history-price { justify-items: start; text-align: left; }
 }
