@@ -1659,8 +1659,6 @@ body:has(.list-pagination) .toast { bottom: calc(98px + env(safe-area-inset-bott
 
 .quote-option-list { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; border: 1px solid #e4ebf3; border-radius: 7px; overflow: hidden; background: #fff; }
 .quote-option { display: flex; align-items: center; gap: 7px; width: 100%; min-width: 0; box-sizing: border-box; min-height: 45px; padding: 6px 8px; border: 0; border-bottom: 1px solid #edf2f8; border-radius: 0; background: white; color: var(--ink); text-align: left; cursor: pointer; }
-.quote-more-btn { width: 100%; margin-top: 6px; padding: 7px 10px; border: 1px dashed #d3dfee; border-radius: 6px; background: #f8fbff; color: #1e4b9e; font: inherit; font-size: 10.5px; font-weight: 500; text-align: center; cursor: pointer; }
-.quote-more-btn:hover { background: #eef5ff; border-color: #aac3e8; }
 .quote-option:last-child { border-bottom: 0; }
 .quote-option:hover { background: #f4f8ff; }
 .quote-option:disabled { opacity: .5; cursor: not-allowed; }

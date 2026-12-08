@@ -1,4 +1,4 @@
-import { demoEvidenceBlob } from './demo-evidence.js?v=quote-progress-3';
+import { demoEvidenceBlob } from './demo-evidence.js?v=quote-progress-4';
 
 const allowedTypes = new Set(['image/jpeg', 'image/png', 'application/pdf']);
 

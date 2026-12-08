@@ -1,8 +1,8 @@
-import { e, icon } from './html.js?v=quote-progress-3';
-import { quoteStatus, selectedRate, money, carrierProfiles, pricingChanges, pricingSnapshot } from './model.js?v=quote-progress-3';
-import { orderListDates } from './order-list.js?v=quote-progress-3';
-import { quoteDemoScenarios, sortSidebarRates, transitDaysMax } from './quote-flow.js?v=quote-progress-3';
-import { quoteProvider } from './quote-provider.js?v=quote-progress-3';
+import { e, icon } from './html.js?v=quote-progress-4';
+import { quoteStatus, selectedRate, money, carrierProfiles, pricingChanges, pricingSnapshot } from './model.js?v=quote-progress-4';
+import { orderListDates } from './order-list.js?v=quote-progress-4';
+import { quoteDemoScenarios, sortSidebarRates, transitDaysMax } from './quote-flow.js?v=quote-progress-4';
+import { quoteProvider } from './quote-provider.js?v=quote-progress-4';
 
 const SIDEBAR_RATE_LIMIT = 10;
 const names = {
@@ -122,7 +122,6 @@ function options(quote, state, usable, current, baseline) {
         <span class="quote-option-price"><b>${money(rate.total)}</b>${deltaLabel(rate, baseline)}</span>
       </button>`;
     }).join('')}</div>
-    ${overflow > 0 ? `<button type="button" class="quote-more-btn" data-action="change-rate" data-quote="${e(quote.id)}">还有 ${overflow} 条报价，查看完整对比与筛选 ›</button>` : ''}
   </section>`;
 }
 
