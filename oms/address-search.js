@@ -1,4 +1,4 @@
-import { addressValue, postalCode } from './model.js?v=quote-progress-16';
+import { addressValue, postalCode } from './model.js?v=quote-progress-15';
 
 const endpoint = 'https://photon.komoot.io/api/';
 const resultLimit = 6;

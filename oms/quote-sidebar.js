@@ -1,8 +1,8 @@
-import { e, icon } from './html.js?v=quote-progress-16';
-import { quoteStatus, selectedRate, money, carrierProfiles, pricingChanges, pricingSnapshot } from './model.js?v=quote-progress-16';
-import { orderListDates } from './order-list.js?v=quote-progress-16';
-import { quoteDemoScenarios, sortSidebarRates, transitDaysMax } from './quote-flow.js?v=quote-progress-16';
-import { quoteProvider } from './quote-provider.js?v=quote-progress-16';
+import { e, icon } from './html.js?v=quote-progress-15';
+import { quoteStatus, selectedRate, money, carrierProfiles, pricingChanges, pricingSnapshot } from './model.js?v=quote-progress-15';
+import { orderListDates } from './order-list.js?v=quote-progress-15';
+import { quoteDemoScenarios, sortSidebarRates, transitDaysMax } from './quote-flow.js?v=quote-progress-15';
+import { quoteProvider } from './quote-provider.js?v=quote-progress-15';
 
 const SIDEBAR_RATE_LIMIT = 10;
 const names = {

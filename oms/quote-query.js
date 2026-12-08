@@ -1,4 +1,4 @@
-import { demoQuoteBatches } from './quote-flow.js?v=quote-progress-16';
+import { demoQuoteBatches } from './quote-flow.js?v=quote-progress-15';
 
 const delay = (ms, signal) => new Promise((resolve, reject) => {
   if (signal.aborted) { reject(signal.reason); return; }

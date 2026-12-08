@@ -1,5 +1,5 @@
-import { orderListDates } from './order-list.js?v=quote-progress-16';
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-16';
+import { orderListDates } from './order-list.js?v=quote-progress-15';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-15';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
@@ -8,12 +8,12 @@ import {
   quoteModes, shipmentMode, quoteEntry, equipmentTypes, equipmentSummary, addressContactFields, ticketStatuses, ticketCategories, billHref,
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket
-} from './model.js?v=quote-progress-16';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-16';
-import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-16';
+} from './model.js?v=quote-progress-15';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-15';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-15';
 
-import { e, icon } from './html.js?v=quote-progress-16';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-16';
+import { e, icon } from './html.js?v=quote-progress-15';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-15';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
@@ -89,7 +89,7 @@ function pickupDateField(shipment, label = '提货日期') {
 }
 function pickupTimeFields(shipment, details) {
   return `<fieldset class="stop-time-group">
-    <legend>提货窗口</legend>
+    <legend>提货窗口（当地）</legend>
     <div class="stop-time-grid pickup-window">
       ${pickupDateField(shipment)}
       ${field({ label: '最早提货', name: 'pickupTime', value: shipment.pickupTime ?? '09:00', type: 'time', required: true })}
@@ -122,7 +122,7 @@ function stopHoursFields(details, side) {
   const opensAt = details[side + 'OpensAt'] ?? '09:00';
   const closesAt = details[side + 'ClosesAt'] ?? '17:00';
   return `<fieldset class="stop-time-group">
-    <legend>营业时间</legend>
+    <legend>营业时间（当地）</legend>
     <div class="stop-time-grid">
       ${field({ label: '营业开始', name: side + 'OpensAt', type: 'time', value: opensAt, required: true })}
       ${field({ label: '营业结束', name: side + 'ClosesAt', type: 'time', value: closesAt, required: true })}
@@ -189,9 +189,9 @@ function sideFields(shipment, side, details = null, complete = false) {
         ${stopContactFields(details, side)}
       </section>
       <section class="stop-section" aria-labelledby="${side}-time-heading">
-        <h3 id="${side}-time-heading">时间安排 <small class="field-label-note">均按当地时间</small></h3>
+        <h3 id="${side}-time-heading">时间安排</h3>
         ${stopHoursFields(details, side)}
-        ${details.sandboxCheckout && !pickup ? field({ label: '送货日期', name: 'destinationDate', type: 'date', value: details.destinationDate || '', required: true }) : ''}
+        ${details.sandboxCheckout && !pickup ? field({ label: '送货日期（当地）', name: 'destinationDate', type: 'date', value: details.destinationDate || '', required: true }) : ''}
         ${pickup ? pickupTimeFields(shipment, details) : ''}
       </section>
       <section class="stop-section" aria-labelledby="${side}-handoff-heading">
