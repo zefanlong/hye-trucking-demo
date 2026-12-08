@@ -1,5 +1,5 @@
-import { orderListDates } from './order-list.js?v=quote-progress-25';
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-25';
+import { orderListDates } from './order-list.js?v=quote-progress-26';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-26';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
@@ -9,13 +9,14 @@ import {
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket,
   isRecentQuote
-} from './model.js?v=quote-progress-25';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-25';
-import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-25';
+} from './model.js?v=quote-progress-26';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-26';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-26';
 
-import { e, icon } from './html.js?v=quote-progress-25';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-25';
-import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=quote-progress-25';
+import { e, icon } from './html.js?v=quote-progress-26';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-26';
+import { quoteDemoScenarios } from './quote-flow.js?v=quote-progress-26';
+import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=quote-progress-26';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
@@ -46,7 +47,10 @@ export function workflowHeader(section, quote, booked, mode) {
   }).join('');
   const action = {
     quote: '<button type="button" class="btn small" data-action="fill-example">填入示例</button>',
-    rates: booked || section !== 'rates' ? '' : `<button type="button" class="btn small" data-action="refresh-rates" data-quote="${e(quote.id)}">更新报价</button>`,
+    rates: booked || section !== 'rates' ? '' : `<div class="workflow-rate-tools">
+      <label class="workflow-demo-scenario"><span>演示场景</span><select data-action="quote-demo-scenario" data-quote="${e(quote.id)}" aria-label="选择演示报价场景">${Object.entries(quoteDemoScenarios).map(([key, label]) => option(key, label, quote.demoScenario || 'normal')).join('')}</select></label>
+      <button type="button" class="btn small" data-action="refresh-rates" data-quote="${e(quote.id)}">更新报价</button>
+    </div>`,
     details: '<button type="button" class="btn small" data-action="fill-details-example">填入示例资料</button>'
   }[section];
   const quoteNumber = quote && section !== 'quote'
@@ -701,8 +705,28 @@ export function carrierQuotes(quote, booked = null, rates = quote.rates) {
       ${rate.provider ? `<div class="rate-costs"><span>API 总价 <strong>${money(rate.total)}</strong></span><details><summary>费用明细</summary><div class="panel-inset"><p class="note">报价编号 ${e(rate.reference)} · ${e(new Date(rate.provider.fetchedAt).toLocaleString('zh-CN'))} 获取</p>${rate.provider.substituted ? '<p class="notice">共享 LTL 已替换为专车，请核对运输方案。</p>' : ''}${rate.provider.charges?.length ? `<dl class="detail-list">${rate.provider.charges.map(row => `<div><dt>${e(row.description || row.code)}</dt><dd>${money(row.cents)}</dd></div>`).join('')}</dl><p class="note">${rate.provider.chargesReconcile ? '费用分项合计与总价一致' : '分项口径未能核对，请以 API 总价为准'}</p>` : ''}<p class="note">Sandbox 参考价，非生产报价或 HYE 最终售价；仅可在本机测试会话确认沙盒下单。</p></div></details></div>` : `<div class="rate-costs"><span>运输费 <strong>${money(rate.freight)}</strong></span><span>附加费 <strong>${money(rate.accessorial)}</strong></span></div>`}
     </article>`;
   }).join('');
-  const empty = quote.rates.length ? '没有符合筛选条件的报价，可调整筛选条件。' : quote.query?.status === 'loading' ? '' : quoteStatus(quote) === 'error' ? '本次报价获取失败，可重试或转人工询价。' : '暂无可用报价，可调整条件或转人工询价。';
-  return `<div class="carrier-quotes" role="region" aria-label="承运商报价">${cards || (quote.query?.status === 'loading' && !quote.rates.length ? quoteLoadingCards(quote) : `<p class="panel empty">${empty}</p>`)}</div>`;
+  if (cards) return `<div class="carrier-quotes" role="region" aria-label="承运商报价">${cards}</div>`;
+  if (quote.query?.status === 'loading') {
+    return `<div class="carrier-quotes" role="region" aria-label="承运商报价">${quoteLoadingCards(quote)}</div>`;
+  }
+  if (quote.rates.length) {
+    return '<div class="carrier-quotes" role="region" aria-label="承运商报价"><p class="panel empty">没有符合筛选条件的报价，可调整筛选条件。</p></div>';
+  }
+  const failed = quoteStatus(quote) === 'error';
+  const reason = failed ? (quote.query?.error || quote.providerError || '本次报价获取失败，可重试或转人工询价。')
+    : '本次未获取到可用的自动承运商报价，填写资料已保留。';
+  return `<div class="carrier-quotes" role="region" aria-label="承运商报价">
+    <section class="panel rates-empty-state" aria-label="无可用报价提示">
+      <span class="rates-empty-icon" aria-hidden="true">${icon('search')}</span>
+      <h3>${failed ? '本次自动获取报价失败' : '暂无可用承运商报价'}</h3>
+      <p class="note">${e(reason)}可调整条件重新获取，或一键带入当前全部路线与货物资料转交 HYE 客服人工报价。</p>
+      <div class="actions rates-empty-actions">
+        <button type="button" class="btn primary" data-action="manual-quote" data-quote="${e(quote.id)}">转人工询价（带入当前资料） ${icon('arrow')}</button>
+        <button type="button" class="btn" data-action="edit-quote-input" data-quote="${e(quote.id)}">修改询价条件</button>
+        <button type="button" class="btn" data-action="refresh-rates" data-quote="${e(quote.id)}">重新获取报价</button>
+      </div>
+    </section>
+  </div>`;
 }
 
 export function carrierChooserRows(quote, { sort = 'price-asc', carrier = '' } = {}) {
@@ -863,7 +887,7 @@ export function ratesView(quote, booked, message, units, filters) {
       <section class="rate-comparison" aria-labelledby="rate-comparison-heading">
         <div class="panel rate-toolbar"><div class="rate-toolbar-heading"><h2 class="panel-title" id="rate-comparison-heading">承运商报价</h2><p class="note" id="rate-result-count" role="status">${rates.length} 条报价</p></div>${rateFilters(quote, filters)}</div>
         <div class="rate-list-scroll" tabindex="0" role="region" aria-label="报价列表">
-          <div id="quote-query-notice">${quoteQueryNotice(quote)}</div>
+          <div id="quote-query-notice">${quote.rates.length ? quoteQueryNotice(quote) : ''}</div>
           ${booked ? '<p class="notice">这条报价已生成运单。</p>' : ''}
           ${!booked && pending ? '<p class="notice">当前报价需要更新，更新后即可选用。</p>' : ''}
           ${message ? '<p class="notice">' + e(message) + '</p>' : ''}

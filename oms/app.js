@@ -1,5 +1,5 @@
-import { sortOrderList } from './order-list.js?v=quote-progress-25';
-import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-25';
+import { sortOrderList } from './order-list.js?v=quote-progress-26';
+import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-26';
 import {
   currentState, emptyShipment, exampleShipment, emptyItem, saveQuote, refreshQuote, saveWarpQuote, bookOrder, recordSandboxOrder, saveProfile,
   saveAddress, removeAddress, postalCode, addressValue, unitSettings, dateInZone, billingRecords, billHref, money, billStatusText, billAmountLabel, rebillMethodText, collectRebillEarly, walletSnapshot, rechargeWallet, walletRechargeAmount, walletKinds,
@@ -10,9 +10,9 @@ import {
   createTicket, updateTicket, caseTypes, caseKind, caseRoute, caseHref, caseCategory, latestCase, validateCase,
   canClaimOrder, canReorderOrder, prepareOrderReorder, canRequestOrderChange, editableOrderStops, planOrderChange, planOrderCargoChange, planOrderCancellation, submitOrderChange,
   emptyCustomStop, customShipmentStops, customCargoRoute, customCargoIdentities, exampleCustomShipment, customRequestStatus, customChangeTicket, submitCustomRequestChange, simulateCustomResponse, bookCustomRequest
-} from './model.js?v=quote-progress-25';
-import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-25';
-import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-25';
+} from './model.js?v=quote-progress-26';
+import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-26';
+import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-26';
 import {
   quoteView, ratesView, ordersView, billingView, accountView, accountTabs, walletContent, walletRows, walletRechargeForm, walletRechargeConfirmation, dashboardView, campaignDetails, orderRows, billRows, billDetail,
   addressRows, addressForm, icon, e, detailsView, quoteSummary, confirmationView, carrierQuotes, workflowHeader,
@@ -23,21 +23,21 @@ import {
   shareQuoteDialog, importShareDialog, receiveShareDialog, guestShareView, authView,
   quoteHistoryDialog, filterQuoteHistory, quoteHistoryTabsMarkup, quoteHistoryResultsMarkup,
   orderChangeEditor, orderChangeReview, orderCancellationForm, customRouteSummary, customStopLabel, customStopCargo
-} from './views.js?v=quote-progress-25';
+} from './views.js?v=quote-progress-26';
 import {
   createShareSnapshot, resolveShareInput, decodeShareToken,
   isClientAuthenticated, setClientAuthenticated, savePendingShareToken, readPendingShareToken
-} from './quote-share.js?v=quote-progress-25';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-25';
-import { renderRouteMap } from './route-map.js?v=quote-progress-25';
-import { orderDocument } from './order-documents.js?v=quote-progress-25';
-import { bindAddressSuggestions } from './address-search.js?v=quote-progress-25';
-import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-25';
-import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-25';
-import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-25';
-import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-25';
-import { quoteProvider } from './quote-provider.js?v=quote-progress-25';
-import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-25';
+} from './quote-share.js?v=quote-progress-26';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-26';
+import { renderRouteMap } from './route-map.js?v=quote-progress-26';
+import { orderDocument } from './order-documents.js?v=quote-progress-26';
+import { bindAddressSuggestions } from './address-search.js?v=quote-progress-26';
+import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-26';
+import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-26';
+import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-26';
+import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-26';
+import { quoteProvider } from './quote-provider.js?v=quote-progress-26';
+import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-26';
 
 const workspace = document.querySelector('#workspace');
 const workspaceScrolls = () => getComputedStyle(workspace).overflowY === 'auto';
@@ -175,9 +175,9 @@ function updateRateResults(quote) {
   const scroller = workspace.querySelector('.rate-list-scroll'), top = scroller?.scrollTop;
   const focus = root.contains(document.activeElement) ? document.activeElement.dataset.rate : '';
   root.innerHTML = carrierQuotes(quote, currentState().orders.find(order => order.quoteId === quote.id), rates);
-  workspace.querySelector('#rate-result-count').textContent = `${rates.length} 条报价${quote.query?.status === 'loading' ? ' · 继续获取中' : ''}`;
+  workspace.querySelector('#rate-result-count').textContent = `${rates.length} 条报价${quote.query?.status === 'loading' ? (rates.length ? ' · 继续获取中' : ' · 正在查询') : ''}`;
   const notice = workspace.querySelector('#quote-query-notice');
-  if (notice) notice.innerHTML = quoteQueryNotice(quote);
+  if (notice) notice.innerHTML = quote.rates.length ? quoteQueryNotice(quote) : '';
   if (scroller) scroller.scrollTop = top;
   if (focus) root.querySelector(`[data-rate="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
 }
@@ -2038,10 +2038,6 @@ document.addEventListener('submit', event => {
 });
 
 workspace.addEventListener('change', event => {
-  if (event.target.dataset.action === 'quote-demo-scenario') {
-    updateQuote(event.target.dataset.quote, { demoScenario: event.target.value });
-    return;
-  }
   if (event.target.matches('[data-quick-address]')) {
     workspace.querySelector('#quote-error').textContent = '';
     return;
@@ -2068,6 +2064,13 @@ workspace.addEventListener('change', event => {
   if (comparison.getBoundingClientRect().top < document.querySelector('.topbar').getBoundingClientRect().bottom) {
     comparison.scrollIntoView({ block: 'start' });
   }
+});
+
+document.addEventListener('change', event => {
+  if (event.target.dataset.action !== 'quote-demo-scenario') return;
+  const quoteId = event.target.dataset.quote;
+  updateQuote(quoteId, { demoScenario: event.target.value });
+  if (currentRoute()[0] === 'rates' && quoteId) updateRates(quoteId);
 });
 
 dialog.addEventListener('change', event => {

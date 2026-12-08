@@ -131,6 +131,19 @@ button:disabled { cursor: default; }
 .workflow-share-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 3px 9px; border: 1px solid #c5d4ea; border-radius: 6px; background: #f4f8ff; color: #19478d; font-size: 12px; font-weight: 600; white-space: nowrap; transition: background .15s, border-color .15s, color .15s; }
 .workflow-share-btn:hover { background: #e8f0ff; border-color: #93b3e6; color: #0c44b8; }
 .workflow-share-btn .icon { width: 13px; height: 13px; }
+.workflow-rate-tools { display: flex; align-items: center; gap: 8px; }
+.workflow-demo-scenario { display: inline-flex; align-items: center; gap: 6px; padding: 2px 3px 2px 8px; border: 1px solid var(--border); border-radius: 7px; background: #f7f9fc; font-size: 12px; color: var(--muted); }
+.workflow-demo-scenario span { white-space: nowrap; font-weight: 500; }
+.workflow-demo-scenario select { min-height: 27px; padding: 2px 20px 2px 6px; border: 1px solid #cdd8e6; border-radius: 5px; background: #fff; font-size: 12px; color: var(--ink); font-weight: 500; }
+.rates-empty-state { display: grid; justify-items: center; text-align: center; gap: 10px; padding: 38px 24px; border-style: dashed; background: #fbfcfe; }
+.rates-empty-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: #eef4ff; color: var(--blue); }
+.rates-empty-icon .icon { width: 20px; height: 20px; }
+.rates-empty-state h3 { margin: 0; font-size: 16px; color: var(--ink); }
+.rates-empty-state p { max-width: 52ch; line-height: 1.55; }
+.rates-empty-actions { justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+@media (max-width: 620px) {
+  .workflow-demo-scenario span { display: none; }
+}
 .workflow-star-btn { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: #fff; color: #71859f; transition: border-color .15s, background .15s, color .15s; }
 .workflow-star-btn:hover { border-color: #cbd5e1; background: #f8fafc; color: #334155; }
 .workflow-star-btn .icon { width: 14px; height: 14px; }
