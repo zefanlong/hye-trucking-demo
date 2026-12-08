@@ -1,5 +1,5 @@
-import { sortOrderList } from './order-list.js?v=quote-progress-14';
-import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-14';
+import { sortOrderList } from './order-list.js?v=quote-progress-15';
+import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-15';
 import {
   currentState, emptyShipment, exampleShipment, emptyItem, saveQuote, refreshQuote, saveWarpQuote, bookOrder, recordSandboxOrder, saveProfile,
   saveAddress, removeAddress, postalCode, addressValue, unitSettings, dateInZone, billingRecords, billHref, money, billStatusText, billAmountLabel, rebillMethodText, collectRebillEarly, walletSnapshot, rechargeWallet, walletRechargeAmount, walletKinds,
@@ -10,9 +10,9 @@ import {
   createTicket, updateTicket, caseTypes, caseKind, caseRoute, caseHref, caseCategory, latestCase, validateCase,
   canClaimOrder, canReorderOrder, prepareOrderReorder, canRequestOrderChange, editableOrderStops, planOrderChange, planOrderCargoChange, planOrderCancellation, submitOrderChange,
   emptyCustomStop, customShipmentStops, customCargoRoute, customCargoIdentities, exampleCustomShipment, customRequestStatus, customChangeTicket, submitCustomRequestChange, simulateCustomResponse, bookCustomRequest
-} from './model.js?v=quote-progress-14';
-import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-14';
-import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-14';
+} from './model.js?v=quote-progress-15';
+import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-15';
+import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-15';
 import {
   quoteView, ratesView, ordersView, billingView, accountView, accountTabs, walletContent, walletRows, walletRechargeForm, walletRechargeConfirmation, dashboardView, campaignDetails, orderRows, billRows, billDetail,
   addressRows, addressForm, icon, e, detailsView, quoteSummary, confirmationView, carrierQuotes, workflowHeader,
@@ -20,17 +20,17 @@ import {
   apiKeyForm, apiKeyResult, ticketRows, ticketDetail, ticketsView, ticketForm, caseForm, caseChargeOptions, paginationControls, pageSizes, quoteAssistantForm, quoteAssistantResult,
   quoteQueryNotice, quoteRefreshControl,
   orderChangeEditor, orderChangeReview, orderCancellationForm, customRouteSummary, customStopLabel, customStopCargo
-} from './views.js?v=quote-progress-14';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-14';
-import { renderRouteMap } from './route-map.js?v=quote-progress-14';
-import { orderDocument } from './order-documents.js?v=quote-progress-14';
-import { bindAddressSuggestions } from './address-search.js?v=quote-progress-14';
-import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-14';
-import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-14';
-import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-14';
-import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-14';
-import { quoteProvider } from './quote-provider.js?v=quote-progress-14';
-import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-14';
+} from './views.js?v=quote-progress-15';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-15';
+import { renderRouteMap } from './route-map.js?v=quote-progress-15';
+import { orderDocument } from './order-documents.js?v=quote-progress-15';
+import { bindAddressSuggestions } from './address-search.js?v=quote-progress-15';
+import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-15';
+import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-15';
+import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-15';
+import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-15';
+import { quoteProvider } from './quote-provider.js?v=quote-progress-15';
+import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-15';
 
 const workspace = document.querySelector('#workspace');
 const workspaceScrolls = () => getComputedStyle(workspace).overflowY === 'auto';

@@ -1,5 +1,5 @@
-import { orderListDates } from './order-list.js?v=quote-progress-14';
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-14';
+import { orderListDates } from './order-list.js?v=quote-progress-15';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-15';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
@@ -8,12 +8,12 @@ import {
   quoteModes, shipmentMode, quoteEntry, equipmentTypes, equipmentSummary, addressContactFields, ticketStatuses, ticketCategories, billHref,
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket
-} from './model.js?v=quote-progress-14';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-14';
-import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-14';
+} from './model.js?v=quote-progress-15';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-15';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-15';
 
-import { e, icon } from './html.js?v=quote-progress-14';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-14';
+import { e, icon } from './html.js?v=quote-progress-15';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-15';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
@@ -139,7 +139,7 @@ function stopSupplementFields(details, side) {
 function stopContactFields(details, side) {
   return `<div class="contact-fields">
     ${field({ label: side === 'origin' ? '公司或发货方' : '公司或收件方', name: side + 'Company', value: details[side + 'Company'], required: true, attributes: 'maxlength="100"' })}
-    ${field({ label: '套间/单元/月台号', name: side + 'Unit', value: details[side + 'Unit'], attributes: 'maxlength="30"', placeholder: '如 Ste 200、Unit B、Dock 5，无则留空' })}
+    ${field({ label: '套间/单元/月台号', name: side + 'Unit', value: details[side + 'Unit'], attributes: 'maxlength="30"', placeholder: '如 Ste 200 / Unit B / Dock 5' })}
     ${field({ label: '现场联系人', name: side + 'Contact', value: details[side + 'Contact'], required: true, attributes: 'maxlength="70"' })}
     ${field({ label: '联系邮箱', name: side + 'Email', value: details[side + 'Email'], type: 'email', required: true, attributes: 'maxlength="100"', className: 'contact-email' })}
     <div class="contact-phone">
@@ -1802,7 +1802,7 @@ export function addressForm(address = {}) {
       ${field({ label: '城市', name: 'city', value: address.city, required: true, attributes: 'maxlength="50"' })}
       ${field({ label: '州 (两位代码)', name: 'region', value: address.region, required: true, attributes: 'pattern="[A-Za-z]{2}" maxlength="2"', placeholder: 'CA' })}
       ${field({ label: '邮编', name: 'zip', value: address.zip, required: true, attributes: 'pattern="[0-9]{5}" maxlength="5" inputmode="numeric"', placeholder: '90001' })}
-      ${field({ label: '套间/单元/月台号', name: 'unit', value: address.unit, attributes: 'maxlength="30"', placeholder: '如 Ste 200、Unit B、Dock 5，无则留空' })}
+      ${field({ label: '套间/单元/月台号', name: 'unit', value: address.unit, attributes: 'maxlength="30"', placeholder: '如 Ste 200 / Unit B / Dock 5' })}
     </div>
     <h3 class="subhead address-form-heading contact">联系人</h3>
     <div class="account-fields">

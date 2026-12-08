@@ -384,9 +384,7 @@ button:disabled { cursor: default; }
 
 .field { display: grid; align-content: start; gap: 6px; min-width: 0; color: var(--ink); font-size: 13px; font-weight: 500; }
 .field :is(input, select, textarea), .text-input, .select-input { width: 100%; min-width: 0; max-width: 100%; min-height: 41px; padding: 7px 10px; border: 1px solid var(--field-border); border-radius: 6px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 400; }
-.field :is(input, textarea)::placeholder, .text-input::placeholder { color: #657487; opacity: 1; font-size: 12px; }
-:is(input[name$="Unit"], input[name="unit"]) { padding-inline: 8px; }
-:is(input[name$="Unit"], input[name="unit"])::placeholder { font-size: 10.5px; letter-spacing: -.02em; }
+.field :is(input, textarea)::placeholder, .text-input::placeholder { color: #657487; opacity: 1; }
 .field :is(input, select, textarea):focus, .text-input:focus, .select-input:focus { outline: 2px solid #8eb4ff; outline-offset: 0; border-color: var(--blue); }
 .field textarea { resize: vertical; }
 .field-hint { margin-top: -2px; color: #677b94; font-size: 11px; line-height: 1.4; font-weight: 400; }
@@ -446,7 +444,7 @@ button:disabled { cursor: default; }
 .with-icon input { padding-left: 35px; }
 .address-field .with-icon input { padding-right: 40px; }
 .pickup-window .field:first-child { grid-column: 1 / -1; }
-.contact-fields { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 6px 9px; margin-top: 8px; }
+.contact-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 9px; margin-top: 8px; }
 .contact-phone { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) 76px; gap: 8px; }
 .services { min-width: 0; padding: 0; margin: 14px 0 0; border: 0; }
 .services legend { width: 100%; padding: 11px 0 0; border-top: 1px solid #e0e7f0; color: var(--ink); font-size: 12px; font-weight: 600; }
