@@ -1,15 +1,16 @@
-import { e, icon } from './html.js?v=quote-progress-2';
-import { quoteStatus, selectedRate, money, carrierProfiles, pricingChanges, pricingSnapshot } from './model.js?v=quote-progress-2';
-import { orderListDates } from './order-list.js?v=quote-progress-2';
-import { quoteDemoScenarios, sortSidebarRates, transitDaysMax } from './quote-flow.js?v=quote-progress-2';
-import { quoteProvider } from './quote-provider.js?v=quote-progress-2';
+import { e, icon } from './html.js?v=quote-progress-3';
+import { quoteStatus, selectedRate, money, carrierProfiles, pricingChanges, pricingSnapshot } from './model.js?v=quote-progress-3';
+import { orderListDates } from './order-list.js?v=quote-progress-3';
+import { quoteDemoScenarios, sortSidebarRates, transitDaysMax } from './quote-flow.js?v=quote-progress-3';
+import { quoteProvider } from './quote-provider.js?v=quote-progress-3';
 
+const SIDEBAR_RATE_LIMIT = 10;
 const names = {
   valid: '报价有效', changed: '待确认变化', unavailable: '原方案未返回', uncertain: '部分返回后超时',
   unselected: '请选择报价', loading: '正在更新', collecting: '更新中 · 已失效', empty: '暂无可用报价',
   error: '获取失败', expired: '报价已过期', stale: '资料已变化'
 };
-const sortModes = [['smart', '智能'], ['price', '最低价'], ['speed', '最快']];
+const sortModes = [['smart', '智能推荐'], ['price', '价格最低'], ['speed', '时效最快']];
 const sortByQuote = new Map();
 
 export const getSidebarSort = id => sortByQuote.get(id) ?? 'smart';
@@ -22,6 +23,7 @@ const refreshing = quote => quote.query?.status === 'loading';
 const available = quote => quote.rates.filter(rate => rate.expiresAt > Date.now());
 const action = (quote, name, text, className = 'btn small', extra = '') => `<button type="button" class="${className}" data-action="${name}" data-quote="${e(quote.id)}" ${extra}>${text}</button>`;
 const compactMoney = cents => '$' + (Math.abs(cents) / 100).toFixed(cents % 100 === 0 ? 0 : 2);
+const compactEta = eta => (eta ? eta.replace(/^\d{4}-/, '').replace('-', '/') : '');
 
 function carrierLogo(rate, large = false) {
   const logo = rate?.logo || carrierProfiles[rate?.carrierId]?.logo;
@@ -43,7 +45,7 @@ function skeleton(count = 3, compact = false) {
 
 function demoTools(quote) {
   return quoteProvider() === 'demo'
-    ? `<details class="quote-demo-tools" data-preserve="demo"><summary>演示报价场景</summary><div class="quote-demo-controls"><label><span class="sr-only">选择演示报价场景</span><select data-action="quote-demo-scenario" data-quote="${e(quote.id)}" aria-label="选择演示报价场景">${Object.entries(quoteDemoScenarios).map(([key, label]) => `<option value="${key}"${(quote.demoScenario || 'normal') === key ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${action(quote, 'refresh-rates', '运行场景', 'btn small', refreshing(quote) ? 'disabled' : '')}</div><p>仅改变演示报价结果，不发起真实下单。</p></details>`
+    ? `<details class="quote-demo-tools" data-preserve="demo"><summary>演示报价场景</summary><div class="quote-demo-controls"><label><span class="sr-only">选择演示报价场景</span><select data-action="quote-demo-scenario" data-quote="${e(quote.id)}" aria-label="选择演示报价场景">${Object.entries(quoteDemoScenarios).map(([key, label]) => `<option value="${key}"${(quote.demoScenario || 'normal') === key ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${action(quote, 'refresh-rates', '运行', 'btn small', refreshing(quote) ? 'disabled' : '')}</div><p>仅改变演示报价结果，不发起真实下单。</p></details>`
     : '';
 }
 
@@ -63,31 +65,29 @@ export function quoteLoadingCards() {
 function fees(rate) {
   const rows = rate.provider?.charges?.length ? rate.provider.charges.map(row => [row.description || row.code, row.cents])
     : rate.provider ? [['API 总价', rate.total]] : [['运输费用', rate.freight], ['附加服务', rate.accessorial]];
-  const summaryNote = rate.provider ? `API 总价 ${money(rate.total)}` : `运费 ${compactMoney(rate.freight)} + 附加 ${compactMoney(rate.accessorial)}`;
-  return `<details class="quote-fees-inline" data-preserve="fees"><summary class="quote-fees-toggle"><strong>费用明细</strong><span>${e(summaryNote)}</span>${icon('chev')}</summary><dl class="quote-fees-body">${rows.map(([label, amount]) => `<div><dt>${e(label)}</dt><dd>${money(amount)}</dd></div>`).join('')}</dl></details>`;
+  const summaryNote = rate.provider ? `API 总价 ${money(rate.total)}` : `运费 ${compactMoney(rate.freight)} · 附加 ${compactMoney(rate.accessorial)}`;
+  return `<details class="quote-fees-inline" data-preserve="fees"><summary class="quote-fees-toggle"><strong>费用明细</strong><span>${e(summaryNote)}</span>${icon('chev')}</summary><dl class="quote-fees-body">${rate.reference ? `<div><dt>报价参考号</dt><dd>${e(rate.reference)}</dd></div>` : ''}${rows.map(([label, amount]) => `<div><dt>${e(label)}</dt><dd>${money(amount)}</dd></div>`).join('')}</dl></details>`;
 }
 
-function badgesFor(rate, minTotal, minDays, baseline, pending) {
-  const tags = [];
+function badgeFor(rate, minTotal, minDays, baseline, pending) {
   const days = transitDaysMax(rate);
   const isCheapest = rate.total === minTotal;
   const isFastest = days === minDays && Number.isFinite(minDays);
   const baseDays = transitDaysMax(baseline);
-  if (isCheapest && isFastest) tags.push(['best', '性价比优选']);
-  else if (baseline && rate.total < baseline.total && Number.isFinite(baseDays) && days < baseDays) {
-    tags.push(['best', `省${compactMoney(baseline.total - rate.total)}·快${baseDays - days}天`]);
-  } else {
-    if (isCheapest) tags.push(['cheap', '最低价']);
-    if (isFastest) tags.push(['fast', '最快']);
+  if (isCheapest && isFastest) return '<span class="quote-tag best">性价比优选</span>';
+  if (baseline && rate.total < baseline.total && Number.isFinite(baseDays) && days < baseDays) {
+    return `<span class="quote-tag best">省${compactMoney(baseline.total - rate.total)}·快${baseDays - days}天</span>`;
   }
-  if (pending && !tags.length) tags.push(['fresh', '新返回']);
-  return tags.slice(0, 2).map(([kind, label]) => `<span class="quote-tag ${kind}">${e(label)}</span>`).join('');
+  if (isCheapest) return '<span class="quote-tag cheap">最低价</span>';
+  if (isFastest) return '<span class="quote-tag fast">最快</span>';
+  if (pending) return '<span class="quote-tag fresh">新返回</span>';
+  return '';
 }
 
 function deltaLabel(rate, baseline) {
   if (!baseline) return '';
   const diff = rate.total - baseline.total;
-  if (diff < -1) return `<em class="quote-delta save">省 ${compactMoney(baseline.total - rate.total)}</em>`;
+  if (diff < -1) return `<em class="quote-delta save">省${compactMoney(baseline.total - rate.total)}</em>`;
   if (diff > 1) return `<em class="quote-delta more">+${compactMoney(diff)}</em>`;
   return '<em class="quote-delta same">同价</em>';
 }
@@ -100,20 +100,29 @@ function options(quote, state, usable, current, baseline) {
   const sortMode = getSidebarSort(quote.id);
   const minTotal = Math.min(...validRates.map(rate => rate.total));
   const minDays = Math.min(...validRates.map(transitDaysMax));
-  const rows = sortSidebarRates(candidates, sortMode, baseline);
-  const heading = usable ? `可切换报价 (${rows.length})` : pending ? `新返回报价 (${rows.length})` : `可选报价 (${rows.length})`;
+  const sorted = sortSidebarRates(candidates, sortMode, baseline);
+  const rows = sorted.slice(0, SIDEBAR_RATE_LIMIT);
+  const overflow = sorted.length - rows.length;
+  const heading = usable
+    ? (overflow > 0 ? `推荐报价 (${rows.length}/${sorted.length})` : `可切换报价 (${sorted.length})`)
+    : pending ? `新返回报价 (${rows.length}${overflow > 0 ? '/' + sorted.length : ''})`
+    : (overflow > 0 ? `精选报价 (${rows.length}/${sorted.length})` : `可选报价 (${sorted.length})`);
   const sortTabs = sortModes.map(([key, label]) => `<button type="button" class="quote-sort-btn" data-action="quote-sort" data-quote="${e(quote.id)}" data-sort="${key}" aria-pressed="${sortMode === key}">${label}</button>`).join('');
   return `<section class="quote-alternatives" aria-label="承运商可选报价">
-    <div class="quote-alt-bar"><h3>${heading}</h3><div class="quote-alt-tools"><div class="quote-sort-tabs" role="group" aria-label="报价排序">${sortTabs}</div>${action(quote, 'change-rate', '完整对比', 'link quote-compare-link')}</div></div>
+    <div class="quote-alt-bar">
+      <div class="quote-alt-head"><h3>${heading}</h3>${action(quote, 'change-rate', `完整对比 (${validRates.length}) ›`, 'link quote-compare-link')}</div>
+      <div class="quote-sort-tabs" role="group" aria-label="报价排序">${sortTabs}</div>
+    </div>
     <div class="quote-option-list">${rows.map(rate => {
-      const eta = orderListDates({ ...quote, rate }).delivery.date;
+      const eta = compactEta(orderListDates({ ...quote, rate }).delivery.date);
       const meta = [rate.name, rate.days, eta ? `${eta}达` : ''].filter(Boolean).join(' · ');
       return `<button type="button" class="quote-option" data-action="select-rate" data-quote="${e(quote.id)}" data-rate="${e(rate.id)}" aria-label="选用 ${e(carrierName(rate))} ${e(rate.name)}报价 ${money(rate.total)}"${state === 'stale' ? ' disabled' : ''}>
         ${carrierLogo(rate, false)}
-        <span class="quote-option-main"><span class="quote-option-top"><strong>${e(carrierName(rate))}</strong>${badgesFor(rate, minTotal, minDays, baseline, pending)}</span><small title="${e(meta)}">${e(meta)}</small></span>
+        <span class="quote-option-main"><span class="quote-option-top"><strong>${e(carrierName(rate))}</strong>${badgeFor(rate, minTotal, minDays, baseline, pending)}</span><small title="${e(meta)}">${e(meta)}</small></span>
         <span class="quote-option-price"><b>${money(rate.total)}</b>${deltaLabel(rate, baseline)}</span>
       </button>`;
     }).join('')}</div>
+    ${overflow > 0 ? `<button type="button" class="quote-more-btn" data-action="change-rate" data-quote="${e(quote.id)}">还有 ${overflow} 条报价，查看完整对比与筛选 ›</button>` : ''}
   </section>`;
 }
 
@@ -145,27 +154,28 @@ export function quoteSidebar(quote, message = '') {
         ${carrierLogo(current, true)}
         <div class="quote-hero-title">
           <strong>${e(carrierName(current))}</strong>
-          <small title="${e(current.name)} · ${e(current.reference || '')}">${e(current.name)}${current.reference ? ` · ${e(current.reference)}` : ''}</small>
+          <small title="${e(current.name)}">${e(current.name)}</small>
         </div>
         <span class="status ${state === 'valid' ? 'paid' : 'ready'}">${names[state]}</span>
       </div>
-      <div class="quote-hero-metrics">
+      <div class="quote-hero-primary">
         <div class="quote-hero-price"><strong>${money(current.total)}</strong><span>USD</span></div>
-        <div class="quote-hero-timing"><b>${e(current.days)}</b><small>${eta ? `预计 ${e(eta)} 送达` : '送达日期待确认'} · 有效至 ${e(expires)}</small></div>
+        <span class="quote-hero-transit">${e(current.days)}</span>
       </div>
+      <p class="quote-hero-meta">${eta ? `预计 ${e(eta)} 送达` : '送达日期待确认'} · 有效至 ${e(expires)}</p>
       ${fees(current)}
       ${changeNote}`;
   } else {
     const staleChanges = state === 'stale' ? pricingChanges(quote.pricedFor, pricingSnapshot(quote.shipment)) : [];
     const error = quote.query?.error || quote.providerError;
-    const subtitle = state === 'loading' ? '点击更新后原方案已失效，承运商报价将在 1–3 秒内陆续返回。'
-      : state === 'collecting' ? `原选中方案已失效；已返回 ${count} 条新报价，点选下方方案即可立即恢复。`
-      : state === 'unavailable' ? '原选中方案在本次查询中未返回，填写内容已保留，请在下方重新点选。'
+    const subtitle = state === 'loading' ? '点击更新后原方案已失效，报价将在 1–3 秒内陆续返回。'
+      : state === 'collecting' ? `原选中方案已失效；已返回 ${count} 条新报价，点选下方方案可立即恢复。`
+      : state === 'unavailable' ? '原选中方案本次未返回，填写内容已保留，请在下方重新点选。'
       : state === 'uncertain' ? `${error || '部分承运商响应超时'}；下方已返回的报价仍可直接选用。`
       : state === 'stale' ? `${e(staleChanges.join('、') || '计价资料')}已变化，原方案已失效，请点击「更新」按新资料重算。`
       : state === 'expired' ? '原选中报价已过有效期，请点击「更新」或从下方另选有效方案。'
-      : state === 'empty' ? '本次查询未获取到可用报价，已保留填写资料，可修改条件或转人工询价。'
-      : state === 'error' ? `${e(error || '本次询价失败')}；已保留填写资料，可重试查询或转人工。`
+      : state === 'empty' ? '本次未获取到可用报价，已保留填写资料，可修改条件或转人工。'
+      : state === 'error' ? `${e(error || '本次询价失败')}；已保留填写资料，可重试或转人工。`
       : '请从下方选定一条有效报价后继续核对订单。';
     const invalidCard = accepted ? `<div class="quote-hero-invalid" aria-label="原选中方案（已失效）">
       <div class="quote-invalid-tag">原选历史对照 · 已失效</div>
@@ -203,10 +213,10 @@ export function quoteSidebar(quote, message = '') {
     hint = '确认新的价格与条件后可继续核对';
     primary = action(quote, 'select-rate', '接受新报价', 'btn primary', `data-rate="${e(current.id)}"`);
   } else if (pending) {
-    hint = count ? '原方案已失效 · 点选上方任意新报价可立即继续' : '原方案已失效 · 正在接收承运商新报价';
+    hint = count ? '原方案已失效 · 点选上方新报价可立即继续' : '原方案已失效 · 正在接收承运商新报价';
     primary = `<button class="btn primary" type="button" disabled>${count ? '请先在上方选定报价' : '正在获取报价…'}</button>`;
   } else if (['unavailable', 'unselected', 'uncertain'].includes(state) || (state === 'expired' && count)) {
-    hint = '点选上方任意报价即可恢复核对，也可打开完整对比';
+    hint = '点选上方报价即可恢复核对，也可打开完整对比';
     primary = action(quote, 'change-rate', '查看全部报价对比', 'btn primary');
   } else if (state === 'empty') {
     hint = '将带入当前提送货和货物信息';

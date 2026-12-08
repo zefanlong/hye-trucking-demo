@@ -1588,7 +1588,7 @@ body:has(.list-pagination) .toast { bottom: calc(98px + env(safe-area-inset-bott
 /* Quote confirmation: fixed workspace, one inner scroll area, high-density options. */
 @media (min-width: 1161px) {
   .page:has(> .details-layout) { display: grid; grid-template-rows: minmax(0, 1fr); overflow: hidden; padding-block: 20px; }
-  .split.has-detail.details-layout { height: 100%; min-height: 0; align-items: stretch; grid-template-columns: minmax(0, 1fr) clamp(356px, 30%, 408px); gap: 16px; }
+  .split.has-detail.details-layout { height: 100%; min-height: 0; align-items: stretch; grid-template-columns: minmax(0, 1fr) clamp(300px, 24%, 360px); gap: 16px; }
   .details-layout > #details-form { min-height: 0; overflow: auto; overscroll-behavior: contain; padding-right: 8px; scrollbar-width: thin; }
 }
 .selected-quote { display: flex; flex-direction: column; position: static; width: 100%; min-width: 0; height: 100%; min-height: 0; max-height: 100%; overflow: hidden; }
@@ -1599,29 +1599,28 @@ body:has(.list-pagination) .toast { bottom: calc(98px + env(safe-area-inset-bott
 .quote-refresh .icon { width: 15px; height: 15px; }
 .quote-refresh:disabled { color: #788ba5; text-decoration: none; }
 
-.quote-side-summary { position: relative; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 7px; padding: 11px 14px; border-bottom: 1px solid #e1e8f2; background: #fbfcfe; }
-.quote-hero-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.quote-hero-state { justify-content: space-between; }
-.quote-hero-head .status { flex: none; font-size: 10px; padding: 3px 7px; }
+.quote-side-summary { position: relative; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; padding: 11px 14px; border-bottom: 1px solid #e1e8f2; background: #fbfcfe; }
+.quote-hero-head { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.quote-hero-state { align-items: center; justify-content: space-between; }
+.quote-hero-head .status { flex: none; font-size: 10px; padding: 3px 7px; margin-top: 1px; }
 .quote-logo-lg, .quote-logo-sm { flex: none; display: grid; place-items: center; background: #fff; border: 1px solid #e3eaf2; border-radius: 5px; padding: 2px 3px; overflow: hidden; }
-.quote-logo-lg { width: 40px; height: 25px; }
-.quote-logo-sm { width: 32px; height: 20px; }
+.quote-logo-lg { width: 38px; height: 24px; margin-top: 1px; }
+.quote-logo-sm { width: 30px; height: 19px; }
 .quote-logo-lg.is-dark, .quote-logo-sm.is-dark { background: #101820; border-color: #101820; }
-.quote-logo-lg.is-fallback, .quote-logo-sm.is-fallback { background: #eef3fa; color: #36557e; font-size: 9px; font-weight: 700; letter-spacing: .04em; }
+.quote-logo-lg.is-fallback, .quote-logo-sm.is-fallback { background: #eef3fa; color: #36557e; font-size: 8.5px; font-weight: 700; letter-spacing: .04em; }
 .quote-logo-lg img, .quote-logo-sm img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .quote-hero-title { flex: 1; min-width: 0; }
-.quote-hero-title strong { display: block; font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.quote-hero-title small { display: block; margin-top: 1px; color: #647791; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.quote-hero-metrics { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; min-width: 0; }
+.quote-hero-title strong { display: block; font-size: 13px; font-weight: 600; line-height: 1.3; color: #192b45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quote-hero-title small { display: block; margin-top: 1px; color: #4b617d; font-size: 10.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quote-hero-primary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; margin-top: 2px; }
 .quote-hero-price { flex: none; display: flex; align-items: baseline; gap: 4px; }
-.quote-hero-price strong { color: #173f94; font-size: 22px; line-height: 1.1; font-weight: 700; letter-spacing: -.03em; }
+.quote-hero-price strong { color: #173f94; font-size: 21px; line-height: 1.1; font-weight: 700; letter-spacing: -.03em; }
 .quote-hero-price span { color: #61748d; font-size: 10px; }
-.quote-hero-timing { flex: 1; min-width: 0; text-align: right; }
-.quote-hero-timing b { display: block; color: #243b5d; font-size: 11px; font-weight: 600; line-height: 1.3; }
-.quote-hero-timing small { display: block; margin-top: 1px; color: #647791; font-size: 10px; line-height: 1.35; }
+.quote-hero-transit { flex: none; padding: 2px 7px; border-radius: 4px; background: #eef4ff; color: #1c4696; font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+.quote-hero-meta { color: #647791; font-size: 10px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .quote-fees-inline { border-top: 1px dashed #e1e8f2; padding-top: 6px; min-width: 0; }
-.quote-fees-toggle { display: flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; font-size: 11px; color: #365070; min-height: 22px; min-width: 0; }
+.quote-fees-toggle { display: flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; font-size: 11px; color: #365070; min-height: 20px; min-width: 0; }
 .quote-fees-toggle::-webkit-details-marker { display: none; }
 .quote-fees-toggle strong { font-weight: 600; flex: none; }
 .quote-fees-toggle span { flex: 1; min-width: 0; text-align: right; color: #647791; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1639,8 +1638,8 @@ body:has(.list-pagination) .toast { bottom: calc(98px + env(safe-area-inset-bott
 .quote-invalid-row small { display: block; font-size: 10px; color: #6f8198; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .quote-invalid-price { flex: none; font-size: 12px; color: #5b6d85; text-decoration: line-through; white-space: nowrap; }
 
-.quote-state-title { font-size: 15px; line-height: 1.35; font-weight: 600; color: #192b45; }
-.quote-state-description { color: #5c708a; font-size: 11px; line-height: 1.55; }
+.quote-state-title { font-size: 14.5px; line-height: 1.35; font-weight: 600; color: #192b45; }
+.quote-state-description { color: #5c708a; font-size: 10.5px; line-height: 1.5; }
 
 .quote-side-scroll { min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; display: flex; flex-direction: column; gap: 10px; padding: 10px 14px 14px; }
 .quote-side-scroll > * { flex: none; min-width: 0; max-width: 100%; }
@@ -1650,16 +1649,18 @@ body:has(.list-pagination) .toast { bottom: calc(98px + env(safe-area-inset-bott
 .quote-side-footer > .btn:disabled { background: #b9c5d6; border-color: #b9c5d6; color: white; }
 
 .quote-alternatives { min-width: 0; width: 100%; }
-.quote-alt-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 6px; margin-bottom: 7px; }
-.quote-alt-bar h3 { font-size: 12px; font-weight: 600; color: #243b5d; white-space: nowrap; }
-.quote-alt-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.quote-sort-tabs { display: inline-flex; padding: 2px; border-radius: 5px; background: #eef3f8; gap: 2px; }
-.quote-sort-btn { border: 0; background: transparent; padding: 2px 6px; border-radius: 4px; min-height: 22px; font: inherit; font-size: 10px; font-weight: 500; color: #5c708a; cursor: pointer; white-space: nowrap; }
+.quote-alt-bar { display: grid; gap: 6px; margin-bottom: 7px; }
+.quote-alt-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.quote-alt-head h3 { font-size: 11.5px; font-weight: 600; color: #243b5d; white-space: nowrap; }
+.quote-compare-link { font-size: 10px; white-space: nowrap; flex: none; }
+.quote-sort-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 2px; border-radius: 6px; background: #eef3f8; gap: 2px; }
+.quote-sort-btn { border: 0; background: transparent; padding: 3px 4px; border-radius: 4px; min-height: 23px; font: inherit; font-size: 10px; font-weight: 500; color: #5c708a; cursor: pointer; white-space: nowrap; text-align: center; }
 .quote-sort-btn[aria-pressed="true"] { background: #fff; color: #173f94; font-weight: 600; box-shadow: 0 1px 2px rgba(16, 24, 40, .08); }
-.quote-compare-link { font-size: 10px; white-space: nowrap; }
 
 .quote-option-list { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; border: 1px solid #e4ebf3; border-radius: 7px; overflow: hidden; background: #fff; }
-.quote-option { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; box-sizing: border-box; min-height: 46px; padding: 7px 9px; border: 0; border-bottom: 1px solid #edf2f8; border-radius: 0; background: white; color: var(--ink); text-align: left; cursor: pointer; }
+.quote-option { display: flex; align-items: center; gap: 7px; width: 100%; min-width: 0; box-sizing: border-box; min-height: 45px; padding: 6px 8px; border: 0; border-bottom: 1px solid #edf2f8; border-radius: 0; background: white; color: var(--ink); text-align: left; cursor: pointer; }
+.quote-more-btn { width: 100%; margin-top: 6px; padding: 7px 10px; border: 1px dashed #d3dfee; border-radius: 6px; background: #f8fbff; color: #1e4b9e; font: inherit; font-size: 10.5px; font-weight: 500; text-align: center; cursor: pointer; }
+.quote-more-btn:hover { background: #eef5ff; border-color: #aac3e8; }
 .quote-option:last-child { border-bottom: 0; }
 .quote-option:hover { background: #f4f8ff; }
 .quote-option:disabled { opacity: .5; cursor: not-allowed; }
