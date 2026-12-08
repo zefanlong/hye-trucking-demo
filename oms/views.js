@@ -1,5 +1,5 @@
-import { orderListDates } from './order-list.js?v=quote-progress-24';
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-24';
+import { orderListDates } from './order-list.js?v=quote-progress-25';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-25';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
@@ -9,13 +9,13 @@ import {
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket,
   isRecentQuote
-} from './model.js?v=quote-progress-24';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-24';
-import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-24';
+} from './model.js?v=quote-progress-25';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-25';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-25';
 
-import { e, icon } from './html.js?v=quote-progress-24';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-24';
-import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=quote-progress-24';
+import { e, icon } from './html.js?v=quote-progress-25';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-25';
+import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=quote-progress-25';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [

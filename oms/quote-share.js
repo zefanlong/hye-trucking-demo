@@ -1,7 +1,7 @@
 import {
   addressTypes, addressTypeFor, carrierProfiles, equipmentSummary, packaging,
   pricingSnapshot, quoteModes, selectedRate, selectedServices, shipmentMode, shortAddress, totals
-} from './model.js?v=quote-progress-24';
+} from './model.js?v=quote-progress-25';
 
 const shareStorageKey = 'hye-oms-shared-quotes-v1';
 const authLogoutKey = 'hye-oms-demo-logged-out';
