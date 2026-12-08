@@ -1,5 +1,5 @@
-import { sortOrderList } from './order-list.js?v=quote-progress-5';
-import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-5';
+import { sortOrderList } from './order-list.js?v=quote-progress-9';
+import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-9';
 import {
   currentState, emptyShipment, exampleShipment, emptyItem, saveQuote, refreshQuote, saveWarpQuote, bookOrder, recordSandboxOrder, saveProfile,
   saveAddress, removeAddress, postalCode, addressValue, unitSettings, dateInZone, billingRecords, billHref, money, billStatusText, billAmountLabel, rebillMethodText, collectRebillEarly, walletSnapshot, rechargeWallet, walletRechargeAmount, walletKinds,
@@ -10,9 +10,9 @@ import {
   createTicket, updateTicket, caseTypes, caseKind, caseRoute, caseHref, caseCategory, latestCase, validateCase,
   canClaimOrder, canReorderOrder, prepareOrderReorder, canRequestOrderChange, editableOrderStops, planOrderChange, planOrderCargoChange, planOrderCancellation, submitOrderChange,
   emptyCustomStop, customShipmentStops, customCargoRoute, customCargoIdentities, exampleCustomShipment, customRequestStatus, customChangeTicket, submitCustomRequestChange, simulateCustomResponse, bookCustomRequest
-} from './model.js?v=quote-progress-5';
-import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-5';
-import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-5';
+} from './model.js?v=quote-progress-9';
+import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-9';
+import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-9';
 import {
   quoteView, ratesView, ordersView, billingView, accountView, accountTabs, walletContent, walletRows, walletRechargeForm, walletRechargeConfirmation, dashboardView, campaignDetails, orderRows, billRows, billDetail,
   addressRows, addressForm, icon, e, detailsView, quoteSummary, confirmationView, carrierQuotes, workflowHeader,
@@ -20,17 +20,17 @@ import {
   apiKeyForm, apiKeyResult, ticketRows, ticketDetail, ticketsView, ticketForm, caseForm, caseChargeOptions, paginationControls, pageSizes, quoteAssistantForm, quoteAssistantResult,
   quoteQueryNotice, quoteRefreshControl,
   orderChangeEditor, orderChangeReview, orderCancellationForm, customRouteSummary, customStopLabel, customStopCargo
-} from './views.js?v=quote-progress-5';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-5';
-import { renderRouteMap } from './route-map.js?v=quote-progress-5';
-import { orderDocument } from './order-documents.js?v=quote-progress-5';
-import { bindAddressSuggestions } from './address-search.js?v=quote-progress-5';
-import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-5';
-import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-5';
-import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-5';
-import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-5';
-import { quoteProvider } from './quote-provider.js?v=quote-progress-5';
-import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-5';
+} from './views.js?v=quote-progress-9';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-9';
+import { renderRouteMap } from './route-map.js?v=quote-progress-9';
+import { orderDocument } from './order-documents.js?v=quote-progress-9';
+import { bindAddressSuggestions } from './address-search.js?v=quote-progress-9';
+import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-9';
+import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-9';
+import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-9';
+import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-9';
+import { quoteProvider } from './quote-provider.js?v=quote-progress-9';
+import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-9';
 
 const workspace = document.querySelector('#workspace');
 const workspaceScrolls = () => getComputedStyle(workspace).overflowY === 'auto';
@@ -1189,6 +1189,14 @@ const actions = {
     notify('已补齐示例联系人和交接资料');
   },
   'refresh-rates'({ quote: id }) { updateRates(id); },
+  'insurance-terms'() {
+    showDialog('HYE 额外保险条款说明', `<div class="stack">
+      <p><strong>适用范围</strong>：仅适用于填写了「货值申报」的演示标准/零担订单（不含第三方沙盒专车）。</p>
+      <p><strong>保障说明</strong>：承运商基础赔付通常按重量或货物分类限额赔偿；加购 HYE 额外保险后，演示订单按申报货值（USD）提供足额保障参考，保险费固定加收 $25.00。</p>
+      <p class="note">本页面展示保费与条款为演示用途，不构成真实商业保险合同。</p>
+      <div class="actions end"><button type="button" class="btn primary small" data-action="close-dialog">我知道了</button></div>
+    </div>`);
+  },
   'quote-sort'({ quote: id, sort }) {
     setSidebarSort(id, sort);
     const quote = findQuote(id);
@@ -1238,7 +1246,7 @@ const actions = {
     const rate = quote?.rates.find(rate => rate.id === quote.selectedRateId);
     button.disabled = true;
     try {
-      const order = rate?.provider ? recordSandboxOrder(id, await bookWarpSandbox(quote)) : bookOrder(id);
+      const order = rate?.provider ? recordSandboxOrder(id, await bookWarpSandbox(quote)) : bookOrder(id, { insured: quote.checkoutInsured === true });
       if (!order) { if (quote) showConfirmation(quote, '请确认报价有效并补齐订单资料。'); return; }
       quoteQueries.cancel(id);
       finishQuoteQuery(id, quote.query?.id);
@@ -1644,7 +1652,7 @@ const submits = {
       notify(requestId ? '修改工单已提交，等待客服审核' : '定制询价已提交');
     }
   },
-  'details-form'(form) {
+  'details-form'(form, submitter) {
     const quote = saveDetails(form);
     if (!quote) return;
     if (!detailsReady(quote)) {
@@ -1664,7 +1672,8 @@ const submits = {
       }
       return;
     }
-    showConfirmation(quote);
+    const updated = updateQuote(quote.id, { checkoutInsured: submitter?.value === 'insured' });
+    showConfirmation(updated ?? quote);
   },
   'wallet-recharge-form'(form) {
     if (!walletRechargeDraft) return;
@@ -1762,7 +1771,7 @@ document.addEventListener('submit', event => {
   }
   if (!Object.hasOwn(submits, form.id)) return;
   event.preventDefault();
-  submits[form.id](form);
+  submits[form.id](form, event.submitter);
 });
 
 workspace.addEventListener('change', event => {

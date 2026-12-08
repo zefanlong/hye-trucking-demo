@@ -1,19 +1,19 @@
-import { orderListDates } from './order-list.js?v=quote-progress-5';
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-5';
+import { orderListDates } from './order-list.js?v=quote-progress-9';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-9';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
-  carrierProfiles, selectedRate, quoteStatus, postalCode, stopDetailsReady, itemCommodities, itemFreightClasses,
+  carrierProfiles, selectedRate, quoteStatus, quoteInsurance, postalCode, stopDetailsReady, itemCommodities, itemFreightClasses,
   hazardClasses, packingGroups, hazardIdPattern, stopSupplement, cargoReady, orderDocuments,
   quoteModes, shipmentMode, quoteEntry, equipmentTypes, equipmentSummary, addressContactFields, ticketStatuses, ticketCategories, billHref,
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket
-} from './model.js?v=quote-progress-5';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-5';
-import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-5';
+} from './model.js?v=quote-progress-9';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-9';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-9';
 
-import { e, icon } from './html.js?v=quote-progress-5';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-5';
+import { e, icon } from './html.js?v=quote-progress-9';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-9';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
@@ -592,7 +592,7 @@ function detailList(fields, className = '') {
   ).join('')}</dl>`;
 }
 function feeRows(rate) {
-  return rate.provider ? (rate.provider.chargesReconcile ? rate.provider.charges.filter(row => row.code !== 'TOTAL').map(row => [e(row.description || row.code), money(row.cents)]) : [['WARP API 总价', money(rate.total)]]) : [['运输费用', money(rate.freight)], ['附加服务', money(rate.accessorial)]];
+  return rate.provider ? (rate.provider.chargesReconcile ? rate.provider.charges.filter(row => row.code !== 'TOTAL').map(row => [e(row.description || row.code), money(row.cents)]) : [['WARP API 总价', money(rate.total)]]) : [['运输费用', money(rate.freight)], ['附加服务', money(rate.accessorial)], ...(rate.insuranceFee ? [['HYE 额外保险', money(rate.insuranceFee)]] : [])];
 }
 function feeBreakdown(rate, estimate = false) {
   return detailList([...feeRows(rate), [estimate ? '预计合计 (USD)' : '合计 (USD)', money(rate.total), 'detail-total']], 'fees');
@@ -786,7 +786,9 @@ export function quoteSummary(quote, message = '', review = false) {
   if (!review) return quoteSidebar(quote, message);
   const state = quoteStatus(quote);
   const current = selectedRate(quote);
-  const rate = state === 'valid' ? current : quote.acceptedRate ?? current;
+  const selected = state === 'valid' ? current : quote.acceptedRate ?? current;
+  const insurance = quote.checkoutInsured && !selected?.provider ? quoteInsurance(quote) : null;
+  const rate = selected && insurance ? { ...selected, total: selected.total + insurance.premium, insuranceFee: insurance.premium } : selected;
   const titles = { valid: '报价有效', stale: '报价待更新', expired: '报价已过期', changed: '报价有变化', unavailable: '原报价不可用', unselected: '请选择报价', uncertain: '原方案待确认', loading: '正在获取报价', collecting: '报价陆续返回', empty: '暂无可用报价', error: '报价获取失败' };
   const priceChange = state === 'changed' && current && rate;
   const arrival = rate ? arrivalText(quote, rate) : '';
@@ -919,7 +921,7 @@ export function detailsView(quote, addresses, units) {
         <p id="details-error" class="error" role="alert"></p>
       </form>
       <aside class="panel selected-quote" aria-labelledby="selected-heading">
-        <header class="panel-head ruled"><h2 id="selected-heading" class="panel-title">报价确认</h2><span id="quote-refresh-control">${quoteRefreshControl(quote)}</span></header>
+        <header class="panel-head ruled"><h2 id="selected-heading" class="panel-title">报价与费用</h2><span id="quote-refresh-control">${quoteRefreshControl(quote)}</span></header>
         <div id="selected-quote-body" class="quote-sidebar-content">${quoteSummary(quote)}</div>
       </aside>
     </div>`;

@@ -1,5 +1,5 @@
-import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=quote-progress-5';
-import { quoteFlowState, mergeQuoteBatch, sameRateTerms, matchRate } from './quote-flow.js?v=quote-progress-5';
+import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=quote-progress-9';
+import { quoteFlowState, mergeQuoteBatch, sameRateTerms, matchRate } from './quote-flow.js?v=quote-progress-9';
 
 const liftgateHelp = '现场没有装卸平台或叉车，需要用车尾升降平台在地面和车厢之间装卸货物。';
 const limitedAccessHelp = '车辆进出受限或需要登记通行，例如工地、学校和军事基地。';
@@ -536,7 +536,7 @@ export function billingRecords(orders, today = dateInZone(defaultZone), tickets 
     const chargedOn = orderChargeDate(order);
     const bill = {
       id: invoiceId(order), orderId: order.id, issuedOn: chargedOn, chargedOn,
-      paymentStatus: 'charged', total: order.rate.total, charges: [['运输费用', order.rate.freight], ['附加服务', order.rate.accessorial]]
+      paymentStatus: 'charged', total: order.rate.total, charges: [['运输费用', order.rate.freight], ['附加服务', order.rate.accessorial], ...(order.rate.insuranceFee ? [['HYE 额外保险', order.rate.insuranceFee]] : [])]
     };
     const example = {
       'HYE-DEMO-102': { label: '送货尾板费', amount: 6500, reason: '送货现场使用了尾板，原账单未包含此项服务。', daysAfterBooking: 2 },
@@ -1046,14 +1046,25 @@ export function chooseRate(id, rateId) {
   return storeQuote(state, { ...quote, selectedRateId: rate.id, acceptedRate: rate, acceptedFor: quote.pricedFor, stage: 'details', changeReason: '' });
 }
 
-export function bookOrder(quoteId) {
+export function quoteInsurance(quote) {
+  const declaredValue = (quote.shipment.items ?? []).reduce((sum, item) => sum + itemCommodities(item).reduce((subtotal, commodity) => {
+    const value = Number(commodity.declaredValue);
+    return subtotal + (Number.isFinite(value) && value > 0 ? Math.round(value * 100) : 0);
+  }, 0), 0);
+  return { declaredValue, premium: 2500, available: declaredValue > 0 && !selectedRate(quote)?.provider, demo: true };
+}
+
+export function bookOrder(quoteId, { insured = false } = {}) {
   const state = currentState();
   const existing = state.orders.find(order => order.quoteId === quoteId);
   if (existing) return existing;
 
   const quote = state.quotes.find(entry => entry.id === quoteId);
   if (!quote || selectedRate(quote)?.provider || quoteStatus(quote) !== 'valid' || !detailsReady(quote)) return null;
-  const rate = selectedRate(quote);
+  const selected = selectedRate(quote);
+  const insurance = insured ? quoteInsurance(quote) : null;
+  if (insured && !insurance.available) return null;
+  const rate = insurance ? { ...selected, total: selected.total + insurance.premium, insuranceFee: insurance.premium } : selected;
   const shipment = { ...quote.shipment, items: quote.shipment.items.map(item => item.commodities ? {
     ...item, commodities: item.commodities.map(({ hazmat, ...commodity }) => commodity.regulated.includes('hazmat') ? { ...commodity, hazmat } : commodity)
   } : item) };
@@ -1061,6 +1072,7 @@ export function bookOrder(quoteId) {
 
   const order = {
     id: 'HYE-' + quote.id.slice(3), quoteId, reference, details: quote.details, shipment, rate,
+    ...(insurance ? { insurance } : {}),
     date: dateInZone(), createdAt: Date.now(), status: 'ready'
   };
   persist({ ...state, orders: [order, ...state.orders] });
