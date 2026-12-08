@@ -1,36 +1,41 @@
-import { sortOrderList } from './order-list.js?v=quote-progress-19';
-import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-19';
+import { sortOrderList } from './order-list.js?v=quote-progress-20';
+import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-20';
 import {
   currentState, emptyShipment, exampleShipment, emptyItem, saveQuote, refreshQuote, saveWarpQuote, bookOrder, recordSandboxOrder, saveProfile,
   saveAddress, removeAddress, postalCode, addressValue, unitSettings, dateInZone, billingRecords, billHref, money, billStatusText, billAmountLabel, rebillMethodText, collectRebillEarly, walletSnapshot, rechargeWallet, walletRechargeAmount, walletKinds,
   displayMeasurement, updateQuote, chooseRate, quoteStatus, pricingReady, detailsReady, hasStreetAddress,
   addressTypes, shortAddress, stopDetailsReady, cargoReady, emptyCommodity, itemCommodities, hazardDeclarationsReady, stopHoursReady,
   shipmentMode, quoteEntry, quoteModes, orderTypes, orderType, orderRoute, orderRecordHref, saveCustomRequest, addressContactFields, createDemoApiKey, revokeDemoApiKey,
-  pricingChanges, pricingSnapshot,
+  pricingChanges, pricingSnapshot, forkSharedQuote,
   createTicket, updateTicket, caseTypes, caseKind, caseRoute, caseHref, caseCategory, latestCase, validateCase,
   canClaimOrder, canReorderOrder, prepareOrderReorder, canRequestOrderChange, editableOrderStops, planOrderChange, planOrderCargoChange, planOrderCancellation, submitOrderChange,
   emptyCustomStop, customShipmentStops, customCargoRoute, customCargoIdentities, exampleCustomShipment, customRequestStatus, customChangeTicket, submitCustomRequestChange, simulateCustomResponse, bookCustomRequest
-} from './model.js?v=quote-progress-19';
-import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-19';
-import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-19';
+} from './model.js?v=quote-progress-20';
+import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-20';
+import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-20';
 import {
   quoteView, ratesView, ordersView, billingView, accountView, accountTabs, walletContent, walletRows, walletRechargeForm, walletRechargeConfirmation, dashboardView, campaignDetails, orderRows, billRows, billDetail,
   addressRows, addressForm, icon, e, detailsView, quoteSummary, confirmationView, carrierQuotes, workflowHeader,
   cargoEditor, cargoTotalsText, cargoItemMetrics, serviceSelectionText, compareRates, orderDetail, customQuoteView, customRecordsView, customInquiryNavigation, customRequestSnapshot, customChangeComparison,
   apiKeyForm, apiKeyResult, ticketRows, ticketDetail, ticketsView, ticketForm, caseForm, caseChargeOptions, paginationControls, pageSizes, quoteAssistantForm, quoteAssistantResult,
   quoteQueryNotice, quoteRefreshControl, deliveryGuide,
+  shareQuoteDialog, importShareDialog, receiveShareDialog, guestShareView, authView,
   orderChangeEditor, orderChangeReview, orderCancellationForm, customRouteSummary, customStopLabel, customStopCargo
-} from './views.js?v=quote-progress-19';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-19';
-import { renderRouteMap } from './route-map.js?v=quote-progress-19';
-import { orderDocument } from './order-documents.js?v=quote-progress-19';
-import { bindAddressSuggestions } from './address-search.js?v=quote-progress-19';
-import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-19';
-import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-19';
-import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-19';
-import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-19';
-import { quoteProvider } from './quote-provider.js?v=quote-progress-19';
-import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-19';
+} from './views.js?v=quote-progress-20';
+import {
+  createShareSnapshot, resolveShareInput, decodeShareToken,
+  isClientAuthenticated, setClientAuthenticated, savePendingShareToken, readPendingShareToken
+} from './quote-share.js?v=quote-progress-20';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-20';
+import { renderRouteMap } from './route-map.js?v=quote-progress-20';
+import { orderDocument } from './order-documents.js?v=quote-progress-20';
+import { bindAddressSuggestions } from './address-search.js?v=quote-progress-20';
+import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-20';
+import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-20';
+import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-20';
+import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-20';
+import { quoteProvider } from './quote-provider.js?v=quote-progress-20';
+import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-20';
 
 const workspace = document.querySelector('#workspace');
 const workspaceScrolls = () => getComputedStyle(workspace).overflowY === 'auto';
@@ -73,6 +78,38 @@ let activeTicketTab = 'conversation';
 let activeBillId;
 let activeAccountTab = 'profile';
 let walletRechargeDraft;
+let pendingShareContext = null;
+let lastCreatedShare = null;
+
+async function copyShareText(text, fallbackInput, statusNode, successMessage) {
+  try {
+    await navigator.clipboard.writeText(text);
+    if (statusNode) statusNode.textContent = successMessage;
+    return true;
+  } catch {
+    if (fallbackInput) fallbackInput.select();
+    if (statusNode) statusNode.textContent = '已选中内容，请按 Ctrl/Cmd + C 复制';
+    return false;
+  }
+}
+
+function finishClientAuthentication(profileUpdate = null) {
+  setClientAuthenticated(true);
+  if (profileUpdate) saveProfile({ ...currentState().profile, ...profileUpdate });
+  const pendingToken = readPendingShareToken();
+  const pendingSnapshot = decodeShareToken(pendingToken);
+  savePendingShareToken('');
+  if (pendingSnapshot) {
+    pendingShareContext = { snapshot: pendingSnapshot, token: pendingToken };
+    history.replaceState(null, '', '#dashboard');
+    render(true);
+    showDialog('收到分享询价', receiveShareDialog(pendingSnapshot));
+    notify('登录成功，请确认生成您的新询价单');
+    return;
+  }
+  navigate('dashboard');
+  notify('登录成功，欢迎回来');
+}
 const currentRoute = () => location.hash.slice(1).split('/');
 const navigate = destination => { location.hash = destination; };
 const findQuote = id => currentState().quotes.find(entry => entry.id === id);
@@ -478,6 +515,48 @@ function render(moveFocus = false, message = '') {
   const categoryHadFocus = document.activeElement?.matches('.management-tabs a:focus-visible, .custom-top-tabs a:focus-visible');
   const state = currentState();
   let [section, id] = currentRoute();
+  const authenticated = isClientAuthenticated();
+  if (section === 'share' || section === 'guest-share') {
+    const token = id ?? '';
+    const snapshot = decodeShareToken(token);
+    if (!snapshot) {
+      document.body.classList.remove('guest-view-active');
+      notify('分享链接无效或已损坏');
+      navigate(authenticated ? 'dashboard' : 'auth/login');
+      return;
+    }
+    const guestMode = section === 'guest-share' || !authenticated;
+    document.body.classList.toggle('guest-view-active', guestMode);
+    document.body.classList.remove('workflow-active', 'custom-inquiry-active');
+    customInquiryNav.hidden = true;
+    if (guestMode) {
+      breadcrumb.innerHTML = '<span class="guest-topbar-brand">HYE <strong>Freight</strong></span><span class="portal-label">询价分享预览（未登录）</span>';
+      toolbarAction.innerHTML = `<button type="button" class="btn small" data-action="guest-login-cta" data-token="${e(token)}" data-auth-tab="register">注册</button><button type="button" class="btn primary small" data-action="guest-login-cta" data-token="${e(token)}" data-auth-tab="login">登录查看完整报价</button>`;
+      toolbarAction.hidden = false;
+      workspace.innerHTML = guestShareView(snapshot, token);
+      if (moveFocus) workspace.querySelector('h1')?.focus();
+      return;
+    }
+    section = 'dashboard';
+    pendingShareContext = { snapshot, token };
+  }
+  if (section === 'auth' || !authenticated) {
+    const tab = section === 'auth' && id === 'register' ? 'register' : 'login';
+    const pendingToken = readPendingShareToken();
+    const pendingSnapshot = decodeShareToken(pendingToken);
+    document.body.classList.add('guest-view-active');
+    document.body.classList.remove('workflow-active', 'custom-inquiry-active');
+    customInquiryNav.hidden = true;
+    breadcrumb.innerHTML = `<span class="guest-topbar-brand">HYE <strong>Freight</strong></span><span class="portal-label">${tab === 'register' ? '注册账号' : '账号登录'}</span>`;
+    toolbarAction.innerHTML = pendingSnapshot
+      ? `<button type="button" class="btn small" data-action="back-to-guest-share" data-token="${e(pendingToken)}">返回报价预览</button>`
+      : '';
+    toolbarAction.hidden = !pendingSnapshot;
+    workspace.innerHTML = authView({ tab, pendingSnapshot, profile: state.profile });
+    if (moveFocus) workspace.querySelector('h1')?.focus();
+    return;
+  }
+  document.body.classList.remove('guest-view-active');
   if (!section) section = 'dashboard';
   if (section === 'account' && Object.hasOwn(accountTabs, id)) activeAccountTab = id;
   const reorderOrder = ['quote', 'ftl', 'custom'].includes(section) && id === 'reorder' ? state.orders.find(order => order.id === currentRoute()[2]) : undefined;
@@ -558,6 +637,10 @@ function render(moveFocus = false, message = '') {
   const listOnly = (section === 'orders' && !orderListing.requested) || (section === 'tickets' && !currentCaseRoute().id)
     || (section === 'billing' && !currentBilling(state.orders).selected);
   const detail = listOnly ? null : workspace.querySelector('#detail-title');
+  if (pendingShareContext && location.hash.startsWith('#share/')) {
+    if (!dialog.open) showDialog('收到分享询价', receiveShareDialog(pendingShareContext.snapshot));
+    return;
+  }
   const categoryTab = categoryHadFocus ? (section === 'custom' ? customInquiryNav : workspace).querySelector('[aria-current="page"]') : null;
   const target = detail ?? categoryTab ?? workspace.querySelector('h1');
   target?.focus({ preventScroll: true });
@@ -1525,8 +1608,83 @@ const actions = {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   },
+  'share-quote'({ quote: id }) {
+    const detailsForm = workspace.querySelector('#details-form');
+    const quote = detailsForm && detailsForm.dataset.quote === id ? saveDetails(detailsForm) : findQuote(id);
+    if (!quote) { notify('未找到该询价记录'); return; }
+    lastCreatedShare = createShareSnapshot(quote, { liveDetails: quote.details, units });
+    showDialog('分享询价 · 不可变快照', shareQuoteDialog(lastCreatedShare));
+  },
+  'copy-share-link'() {
+    const input = dialog.querySelector('#share-link-input');
+    const status = dialog.querySelector('#share-copy-status');
+    if (input) copyShareText(input.value, input, status, '已复制分享链接，发送后接收方将生成独立新编号');
+  },
+  'copy-share-code'() {
+    const input = dialog.querySelector('#share-code-input');
+    const status = dialog.querySelector('#share-copy-status');
+    if (input) copyShareText(input.value, input, status, '已复制分享码，可在「导入分享」中直接粘贴');
+  },
+  'copy-share-summary'() {
+    const text = dialog.querySelector('#share-summary-text');
+    const status = dialog.querySelector('#share-copy-status');
+    if (text) copyShareText(text.value, text, status, '已复制转发摘要（含分享码与直达链接）');
+  },
+  'preview-guest-share'() {
+    if (!lastCreatedShare?.token) return;
+    dialog.close();
+    navigate('guest-share/' + lastCreatedShare.token);
+  },
+  'open-import-share'() {
+    showDialog('导入分享码 / 分享链接', importShareDialog());
+  },
+  'confirm-import-share'() {
+    const context = pendingShareContext;
+    if (!context?.snapshot) { dialog.close(); return; }
+    const created = forkSharedQuote(context.snapshot);
+    pendingShareContext = null;
+    savePendingShareToken('');
+    dialog.close();
+    if (!created) { notify('导入失败，分享内容不完整'); return; }
+    units = context.snapshot.units || currentState().profile.units;
+    const route = created.stage === 'details' && created.selectedRateId ? `details/${created.id}` : `rates/${created.id}`;
+    history.replaceState(null, '', '#' + route);
+    render(true);
+    notify(`已生成独立新询价单 ${created.id}（含完整表单与联系人资料）`);
+  },
+  'guest-login-cta'({ token, authTab }) {
+    if (token) savePendingShareToken(token);
+    navigate('auth/' + (authTab === 'register' ? 'register' : 'login'));
+  },
+  'back-to-guest-share'({ token }) {
+    navigate((isClientAuthenticated() ? 'guest-share/' : 'share/') + token);
+  },
+  'copy-guest-share-code'({ code }) {
+    if (!code) return;
+    copyShareText(code, null, null, '');
+    notify(`已复制分享码 ${code}，请在已登录工作台左侧点「导入分享」`);
+  },
+  'switch-auth-tab'({ tab }) {
+    navigate('auth/' + (tab === 'register' ? 'register' : 'login'));
+  },
+  'demo-quick-login'() {
+    finishClientAuthentication();
+  },
+  'demo-logout'() {
+    setClientAuthenticated(false);
+    pendingShareContext = null;
+    notify('已退出登录，当前为未登录访客视角');
+    navigate('auth/login');
+  },
   'close-dialog'() { dialog.close(); }
 };
+
+dialog.addEventListener('close', () => {
+  if (!dialog.open && dialog.querySelector('.receive-share-dialog') && pendingShareContext && location.hash.startsWith('#share/')) {
+    pendingShareContext = null;
+    history.replaceState(null, '', '#dashboard');
+  }
+});
 
 let quoteRequestRunning = false;
 async function saveShipment() {
@@ -1713,6 +1871,33 @@ const submits = {
     const token = createDemoApiKey(name);
     render();
     showDialog('演示 API 密钥已创建', apiKeyResult(token));
+  },
+  'import-share-form'(form) {
+    const raw = form.elements.shareInput?.value ?? '';
+    const resolved = resolveShareInput(raw);
+    if (resolved.error) {
+      form.querySelector('#import-share-error').textContent = resolved.error;
+      form.elements.shareInput?.focus();
+      return;
+    }
+    pendingShareContext = { snapshot: resolved.snapshot, token: resolved.token };
+    showDialog('收到分享询价', receiveShareDialog(resolved.snapshot));
+  },
+  'auth-login-form'(form) {
+    const { email, password } = textFields(form);
+    if (!email || !password) {
+      workspace.querySelector('#auth-error').textContent = '请填写邮箱和密码。';
+      return;
+    }
+    finishClientAuthentication({ email });
+  },
+  'auth-register-form'(form) {
+    const { company, contact, email, password } = textFields(form);
+    if (!company || !contact || !email || !password) {
+      workspace.querySelector('#auth-error').textContent = '请完整填写公司名称、联系人、邮箱与密码。';
+      return;
+    }
+    finishClientAuthentication({ company, contact, email });
   }
 };
 

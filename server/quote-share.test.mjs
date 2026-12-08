@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  createShareSnapshot, decodeShareToken, formatShareSummary,
+  isClientAuthenticated, maskShareSnapshot, resolveShareInput, setClientAuthenticated
+} from '../oms/quote-share.js';
+import { currentState, exampleShipment, forkSharedQuote, saveQuote, chooseRate, updateQuote } from '../oms/model.js';
+
+function memoryStorage() {
+  const map = new Map();
+  return {
+    getItem: key => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => map.set(key, String(value)),
+    removeItem: key => map.delete(key)
+  };
+}
+
+test('share snapshot captures full details, isolates original vs forked quote IDs, and resolves both code and URL', () => {
+  const storage = memoryStorage();
+  const base = saveQuote({
+    ...exampleShipment(),
+    origin: '120 Secret Warehouse Way, Los Angeles, CA 90001',
+    destination: '85 Hidden Receiving Blvd, Chicago, IL 60601'
+  });
+  const selected = chooseRate(base.id, base.rates[0].id);
+  const fullDetails = {
+    originCompany: 'Alpha Confidential Mfg',
+    originUnit: 'Dock 9',
+    originContact: 'Alice Zhang',
+    originEmail: 'alice.secret@example.com',
+    originPhone: '+1 213 555 0199',
+    originPhoneExtension: '301',
+    originReference: 'PU-SECRET-991',
+    originNotes: 'Gate code 4488',
+    originOpensAt: '08:00',
+    originClosesAt: '16:30',
+    destinationCompany: 'Beta Private DC',
+    destinationUnit: 'Bay 4',
+    destinationContact: 'Bob Li',
+    destinationEmail: 'bob.private@example.com',
+    destinationPhone: '+1 312 555 0188',
+    destinationReference: 'DEL-SECRET-772',
+    destinationNotes: 'Ring bell at North Dock',
+    destinationOpensAt: '09:00',
+    destinationClosesAt: '17:00',
+    pickupEnd: '16:00',
+    destinationDate: '2026-12-18',
+    commodity: '精密电子配件'
+  };
+  const withDetails = updateQuote(selected.id, { details: fullDetails });
+
+  const created = createShareSnapshot(withDetails, { liveDetails: fullDetails, units: 'metric', baseUrl: 'https://example.test/oms/' }, storage);
+  assert.match(created.shareCode, /^HYE-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  assert.ok(created.shareUrl.includes('#share/HYE1.'));
+
+  // Mutating original quote afterwards never affects the immutable snapshot
+  updateQuote(withDetails.id, { details: { ...fullDetails, originContact: 'MODIFIED_ORIGINAL' } });
+
+  const fromCode = resolveShareInput(created.shareCode, storage);
+  assert.equal(fromCode.snapshot.details.originContact, 'Alice Zhang');
+  assert.equal(fromCode.snapshot.details.destinationReference, 'DEL-SECRET-772');
+
+  const fromUrl = resolveShareInput(created.shareUrl, storage);
+  assert.equal(fromUrl.snapshot.sourceQuoteId, withDetails.id);
+  assert.equal(fromUrl.snapshot.units, 'metric');
+
+  const forked = forkSharedQuote(fromUrl.snapshot);
+  assert.ok(forked);
+  assert.notEqual(forked.id, withDetails.id);
+  assert.equal(forked.stage, 'details');
+  assert.equal(forked.details.originContact, 'Alice Zhang');
+  assert.equal(forked.details.originEmail, 'alice.secret@example.com');
+  assert.equal(forked.details.originPhoneExtension, '301');
+  assert.equal(forked.details.destinationCompany, 'Beta Private DC');
+  assert.equal(forked.sharedFrom.quoteId, withDetails.id);
+
+  // Mutating forked quote never affects original quote
+  updateQuote(forked.id, { details: { ...forked.details, destinationContact: 'FORKED_ONLY' } });
+  const latestOriginal = currentState().quotes.find(entry => entry.id === withDetails.id);
+  assert.equal(latestOriginal.details.destinationContact, 'Bob Li');
+
+  // Guest view HTML and masked summary must omit sensitive fields
+  const masked = maskShareSnapshot(fromUrl.snapshot);
+  assert.equal(masked.maskedQuoteId.includes(withDetails.id), false);
+  assert.equal(masked.originLabel.includes('120 Secret'), false);
+  assert.equal(masked.destinationLabel.includes('85 Hidden'), false);
+  assert.ok(masked.originLabel.includes('90001'));
+  assert.ok(masked.destinationLabel.includes('60601'));
+
+  const decoded = decodeShareToken(created.token);
+  assert.equal(decoded.shareCode, created.shareCode);
+  assert.ok(formatShareSummary(decoded, created.shareUrl).includes(created.shareCode));
+});
+
+test('guestShareView strips PII from rendered HTML and exposes login/register CTA', async () => {
+  globalThis.document = { addEventListener() {} };
+  const { guestShareView, workflowHeader } = await import('../oms/views.js').finally(() => { delete globalThis.document; });
+  const storage = memoryStorage();
+  const base = saveQuote({
+    ...exampleShipment(),
+    origin: '777 Classified St, Los Angeles, CA 90001',
+    destination: '999 Private Ave, Chicago, IL 60601'
+  });
+  const chosen = chooseRate(base.id, base.rates[0].id);
+  const full = updateQuote(chosen.id, {
+    details: {
+      originCompany: 'Hidden Corp LLC',
+      originContact: 'Secret Contact Person',
+      originEmail: 'hidden@secret.example',
+      originPhone: '+1 213 555 9876',
+      originReference: 'PU-CONFIDENTIAL-88',
+      destinationCompany: 'Masked Consignee Co',
+      destinationContact: 'Hidden Consignee',
+      destinationEmail: 'consignee@secret.example',
+      destinationPhone: '+1 312 555 6543',
+      destinationReference: 'DEL-CONFIDENTIAL-99'
+    }
+  });
+  const created = createShareSnapshot(full, { liveDetails: full.details }, storage);
+  const html = guestShareView(created.snapshot, created.token);
+
+  for (const sensitive of ['777 Classified St', '999 Private Ave', 'Hidden Corp LLC', 'Secret Contact Person', 'hidden@secret.example', '9876', 'PU-CONFIDENTIAL-88', 'Masked Consignee Co', 'consignee@secret.example', 'DEL-CONFIDENTIAL-99', full.id]) {
+    assert.equal(html.includes(sensitive), false, `Guest HTML leaked sensitive string: ${sensitive}`);
+  }
+  assert.ok(html.includes('登录后查看完整报价并下单'));
+  assert.ok(html.includes(created.shareCode));
+
+  const header = workflowHeader('details', full, false, 'ltl');
+  assert.ok(header.path.includes('data-action="share-quote"'));
+  assert.ok(header.path.includes('分享询价'));
+
+  assert.equal(isClientAuthenticated(storage), true);
+  setClientAuthenticated(false, storage);
+  assert.equal(isClientAuthenticated(storage), false);
+  setClientAuthenticated(true, storage);
+  assert.equal(isClientAuthenticated(storage), true);
+});

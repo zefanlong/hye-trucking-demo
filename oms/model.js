@@ -1,5 +1,5 @@
-import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=quote-progress-19';
-import { quoteFlowState, mergeQuoteBatch, sameRateTerms, matchRate } from './quote-flow.js?v=quote-progress-19';
+import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=quote-progress-20';
+import { quoteFlowState, mergeQuoteBatch, sameRateTerms, matchRate } from './quote-flow.js?v=quote-progress-20';
 
 const liftgateHelp = '现场没有装卸平台或叉车，需要用车尾升降平台在地面和车厢之间装卸货物。';
 const limitedAccessHelp = '车辆进出受限或需要登记通行，例如工地、学校和军事基地。';
@@ -955,6 +955,39 @@ export function saveQuote(shipment, previousId, supplemental = {}) {
   const previous = booked ? null : state.quotes.find(entry => entry.id === previousId);
   const details = { ...previous?.details, ...supplemental };
   return storeQuote(state, priceQuote({ ...previous, id: previous?.id ?? idFor('QT-'), stage: 'compare', details }, shipment));
+}
+
+export function forkSharedQuote(snapshot) {
+  if (!snapshot?.shipment?.items?.length) return null;
+  const state = currentState();
+  const shipment = structuredClone(snapshot.shipment);
+  const details = structuredClone(snapshot.details ?? {});
+  const rates = structuredClone(snapshot.rates ?? []);
+  const selectedRateId = snapshot.selectedRateId && rates.some(rate => rate.id === snapshot.selectedRateId)
+    ? snapshot.selectedRateId : '';
+  const acceptedRate = snapshot.acceptedRate ? structuredClone(snapshot.acceptedRate) : rates.find(rate => rate.id === selectedRateId) ?? null;
+  const pricedFor = snapshot.pricedFor ? structuredClone(snapshot.pricedFor) : pricingSnapshot(shipment);
+  const created = {
+    id: idFor('QT-'),
+    stage: selectedRateId ? 'details' : 'compare',
+    source: snapshot.source || 'demo',
+    shipment,
+    details,
+    rates,
+    selectedRateId,
+    acceptedRate,
+    acceptedFor: snapshot.acceptedFor ? structuredClone(snapshot.acceptedFor) : acceptedRate ? pricedFor : null,
+    pricedFor,
+    date: dateInZone(),
+    changeReason: '',
+    sharedFrom: {
+      quoteId: snapshot.sourceQuoteId ?? '',
+      shareCode: snapshot.shareCode ?? '',
+      sharedAt: snapshot.sharedAt ?? Date.now(),
+      claimedAt: Date.now()
+    }
+  };
+  return storeQuote(state, created);
 }
 
 export function warpQuoteRates(provider) {

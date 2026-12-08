@@ -1,5 +1,5 @@
-import { orderListDates } from './order-list.js?v=quote-progress-19';
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-19';
+import { orderListDates } from './order-list.js?v=quote-progress-20';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-20';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
@@ -8,12 +8,13 @@ import {
   quoteModes, shipmentMode, quoteEntry, equipmentTypes, equipmentSummary, addressContactFields, ticketStatuses, ticketCategories, billHref,
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket
-} from './model.js?v=quote-progress-19';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-19';
-import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-19';
+} from './model.js?v=quote-progress-20';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-20';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-20';
 
-import { e, icon } from './html.js?v=quote-progress-19';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-19';
+import { e, icon } from './html.js?v=quote-progress-20';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-20';
+import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=quote-progress-20';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
@@ -48,7 +49,7 @@ export function workflowHeader(section, quote, booked, mode) {
     details: '<button type="button" class="btn small" data-action="fill-details-example">填入示例资料</button>'
   }[section];
   const quoteNumber = quote && section !== 'quote'
-    ? `<span class="workflow-quote-number">询价编号 <strong>${e(quote.id)}</strong></span>`
+    ? `<span class="workflow-quote-number">询价编号 <strong>${e(quote.id)}</strong></span><button type="button" class="workflow-share-btn" data-action="share-quote" data-quote="${e(quote.id)}" aria-haspopup="dialog" aria-controls="dialog">${icon('share')}分享询价</button>`
     : '';
   return {
     path: `<span class="flow-title">${quoteModes[mode]}</span><nav aria-label="发货步骤"><ol class="flow-crumbs">${links}</ol></nav>${quoteNumber}`,
@@ -1919,7 +1920,7 @@ export function accountView(profile, addresses, keys, activeTab, wallet = {}) {
             ${field({ label: '账单邮箱', name: 'billingEmail', value: profile.billingEmail, type: 'email', required: true, attributes: 'maxlength="100"' })}
             ${selectField('首选单位', 'units', unitNames, profile.units, true)}
           </div></section>
-          <div class="actions end account-actions"><button class="btn primary small" type="submit">保存修改</button></div>
+          <div class="actions end account-actions"><button class="btn" type="button" data-action="demo-logout">退出登录（体验访客视角）</button><button class="btn primary small" type="submit">保存修改</button></div>
         </form>`,
     addresses: `<div class="panel-head account-tab-heading"><div><h2>常用地址 <span class="account-count">${addresses.length}</span></h2><p class="note">保存提送货地址与联系人，填单时可直接选用。</p></div><button class="btn primary small" type="button" data-action="new-address">${icon('plus')}添加地址</button></div>
       <div class="account-list-labels account-address-columns" aria-hidden="true"><span>地址名称 / 类型</span><span>地址</span><span>公司 / 联系人</span><span>操作</span></div>
@@ -1931,4 +1932,203 @@ export function accountView(profile, addresses, keys, activeTab, wallet = {}) {
     ${tabList('account', '账号管理标签', accountTabs, activeTab)}
     ${tabPanels('account', sections, activeTab, 'panel-inset account-tab-panel')}
   </section>${activeTab === 'balance' ? wallet.pagination ?? '' : ''}`;
+}
+
+export function shareQuoteDialog({ snapshot, shareCode, shareUrl }) {
+  const masked = maskShareSnapshot(snapshot);
+  const summaryText = formatShareSummary(snapshot, shareUrl);
+  return `<div class="stack share-dialog">
+    <p class="notice share-snapshot-notice"><strong>不可变快照（与原单隔离）</strong>：已打包此刻全部提送货地址、货物明细及联系人/交接资料。接收方导入后会生成<strong>全新询价编号</strong>，双方后续修改互不影响。</p>
+    <div class="share-preview-strip">
+      <span><strong>${e(snapshot.sourceQuoteId)}</strong> · ${e(masked.originLabel)} → ${e(masked.destinationLabel)}</span>
+      <span class="note">${e(masked.cargoSummary)}${masked.selectedRate ? ` · 参考 ${e(masked.selectedRate.carrierName)} ${money(masked.selectedRate.total)}` : ''}</span>
+    </div>
+    <section class="share-block">
+      <div class="share-block-head"><label for="share-link-input">方式 1 · 分享链接（支持跨浏览器/跨设备）</label><button type="button" class="link share-guest-preview-btn" data-action="preview-guest-share">以未登录访客视角打开预览 ›</button></div>
+      <div class="share-copy-row">
+        <input id="share-link-input" type="text" value="${e(shareUrl)}" readonly>
+        <button type="button" class="btn primary small" data-action="copy-share-link">复制链接</button>
+      </div>
+    </section>
+    <section class="share-block">
+      <label for="share-code-input">方式 2 · 短分享码（适合同工作台或微信口令传递）</label>
+      <div class="share-copy-row">
+        <input id="share-code-input" class="share-code-value" type="text" value="${e(shareCode)}" readonly>
+        <button type="button" class="btn small" data-action="copy-share-code">复制分享码</button>
+      </div>
+      <p class="note">接收方可在左侧「最近报价 › 导入分享」粘贴此分享码或完整链接。</p>
+    </section>
+    <textarea id="share-summary-text" class="sr-only" readonly>${e(summaryText)}</textarea>
+    <div class="actions end share-dialog-foot">
+      <p class="note" id="share-copy-status" role="status"></p>
+      <button type="button" class="btn" data-action="copy-share-summary">一键复制转发文本</button>
+      <button type="button" class="btn small" data-action="close-dialog">关闭</button>
+    </div>
+  </div>`;
+}
+
+export function importShareDialog(initialValue = '') {
+  return `<form id="import-share-form" class="stack">
+    <p class="note">粘贴他人分享给您的<strong>分享码</strong>（如 <code>HYE-XXXX-XXXX</code>）或<strong>完整分享链接</strong>，确认后将在您的账号下生成一条全新的独立询价单，并带入原单全部表单与联系人资料。</p>
+    <label class="field">
+      <span>分享码或分享链接 ${requiredMark}</span>
+      <input name="shareInput" type="text" value="${e(initialValue)}" placeholder="例如 HYE-K7M3-9P2Q 或 #share/HYE1...." required autofocus autocomplete="off">
+    </label>
+    <p class="error" id="import-share-error" role="alert"></p>
+    <div class="actions end">
+      <button type="button" class="btn" data-action="close-dialog">取消</button>
+      <button type="submit" class="btn primary">解析并预览导入</button>
+    </div>
+  </form>`;
+}
+
+export function receiveShareDialog(snapshot) {
+  const { shipment, details = {}, rates = [] } = snapshot;
+  const chosen = rates.find(rate => rate.id === snapshot.selectedRateId) ?? rates[0] ?? null;
+  const validRates = rates.filter(rate => rate.expiresAt > Date.now()).length;
+  const stopSummary = side => {
+    const label = side === 'origin' ? '提货' : '送货';
+    const company = details[side + 'Company'] || '未填写公司';
+    const contact = [details[side + 'Contact'], details[side + 'Phone'], details[side + 'PhoneExtension'] && `分机 ${details[side + 'PhoneExtension']}`].filter(Boolean).join(' · ') || '未填写联系人';
+    const email = details[side + 'Email'] || '';
+    const ref = details[side + 'Reference'] || '';
+    return `<div class="receive-stop-card">
+      <div class="receive-stop-title"><strong>${label}地址与联系人</strong><span>${e(addressTypes[addressTypeFor(shipment, side)] ?? '')}</span></div>
+      <p class="receive-stop-address">${e(displayAddress(shipment[side]) || '待填写')}${details[side + 'Unit'] ? ` · ${e(details[side + 'Unit'])}` : ''}</p>
+      <p>${e(company)}</p>
+      <p class="note">${e(contact)}${email ? ` · ${e(email)}` : ''}</p>
+      ${ref ? `<p class="note">参考单号：${e(ref)}</p>` : ''}
+    </div>`;
+  };
+  return `<div class="stack receive-share-dialog">
+    <p class="notice share-snapshot-notice">来自询价单 <strong>${e(snapshot.sourceQuoteId || '分享快照')}</strong>（分享于 ${e(new Date(snapshot.sharedAt || Date.now()).toLocaleString('zh-CN'))}）。确认导入后将为您生成<strong>全新独立询价编号</strong>，双方的修改互不影响。</p>
+    <div class="receive-stops-grid">${stopSummary('origin')}${stopSummary('destination')}</div>
+    <div class="receive-meta-card">
+      <div><span class="note">货物与提货日期</span><strong>${e(cargoLabel(shipment))} · 提货 ${e(shipment.pickupDate || '待定')}</strong></div>
+      <div><span class="note">参考方案快照</span><strong>${chosen ? `${e(carrierName(chosen))} · ${e(chosen.name)}（${money(chosen.total)}）` : `${rates.length} 档参考方案`}</strong>
+        <small class="note">${validRates ? `${validRates} 档方案仍在有效期内，导入后可继续核对或直接下单` : '快照内报价已过期，导入后将完整保留所有资料，点击更新报价即可重算'}</small>
+      </div>
+    </div>
+    <div class="actions end">
+      <button type="button" class="btn" data-action="close-dialog">暂不导入</button>
+      <button type="button" class="btn primary" data-action="confirm-import-share">生成新询价单并进入 ${icon('arrow')}</button>
+    </div>
+  </div>`;
+}
+
+export function guestShareView(snapshot, token) {
+  const masked = maskShareSnapshot(snapshot);
+  const serviceTags = side => masked.services[side].length
+    ? masked.services[side].map(label => `<span class="guest-tag">${e(label)}</span>`).join('')
+    : '<span class="note">无额外附加服务</span>';
+  return `<div class="guest-share-page">
+    <h1 class="sr-only" tabindex="-1">HYE Freight 询价分享预览</h1>
+    <section class="guest-share-hero" aria-labelledby="guest-hero-title">
+      <div class="guest-share-hero-copy">
+        <span class="guest-badge">${icon('lock')}未登录访客预览 · 关键隐私已脱敏</span>
+        <h2 id="guest-hero-title">您收到一份 HYE Freight 零担询价分享</h2>
+        <p>${e(masked.maskedNotice)}</p>
+        ${masked.shareCode ? `<div class="guest-code-bar"><span>已在电脑端登录？分享码</span><code>${e(masked.shareCode)}</code><button type="button" class="btn small guest-code-copy" data-action="copy-guest-share-code" data-code="${e(masked.shareCode)}">复制分享码</button></div>` : ''}
+      </div>
+      <div class="guest-share-hero-cta">
+        <button type="button" class="btn primary guest-cta-primary" data-action="guest-login-cta" data-token="${e(token)}" data-auth-tab="login">登录后查看完整报价并下单 ${icon('arrow')}</button>
+        <button type="button" class="btn guest-cta-secondary" data-action="guest-login-cta" data-token="${e(token)}" data-auth-tab="register">注册新账号并自动导入</button>
+        <span class="guest-cta-tip">登录后将为您生成独立新询价编号，互不影响</span>
+      </div>
+    </section>
+
+    <div class="guest-share-grid">
+      <section class="panel panel-inset guest-share-card" aria-labelledby="guest-route-heading">
+        <div class="panel-head"><h2 id="guest-route-heading" class="panel-title">行程与货物梗概（脱敏）</h2><span class="status">${e(masked.modeLabel)}</span></div>
+        <div class="guest-route-pair">
+          <div class="guest-stop-box">
+            <span class="guest-stop-kicker">A 提货地区</span>
+            <strong>${e(masked.originLabel)}</strong>
+            <small class="note">${e(masked.originAddressType)}</small>
+            <div class="guest-tags">${serviceTags('origin')}</div>
+          </div>
+          <div class="guest-stop-box">
+            <span class="guest-stop-kicker">B 送货地区</span>
+            <strong>${e(masked.destinationLabel)}</strong>
+            <small class="note">${e(masked.destinationAddressType)}</small>
+            <div class="guest-tags">${serviceTags('destination')}</div>
+          </div>
+        </div>
+        <dl class="detail-list guest-overview-list">
+          <div><dt>参考单号</dt><dd>${e(masked.maskedQuoteId)}</dd></div>
+          <div><dt>预计提货日期</dt><dd>${e(masked.pickupDate)}（当地）</dd></div>
+          <div><dt>货物概要</dt><dd>${e(masked.cargoSummary)}（${masked.cargoLineCount} 行明细）</dd></div>
+          ${masked.equipment ? `<div><dt>车型要求</dt><dd>${e(masked.equipment)}</dd></div>` : ''}
+        </dl>
+        <div class="guest-masked-box">
+          ${icon('lock')}
+          <div>
+            <strong>以下敏感信息当前已隐藏</strong>
+            <p class="note">收发货公司名称、完整街道门牌、现场联系人姓名、电话、邮箱、交接备注及 PU#/DEL# 参考单号仅在登录后解锁展示。</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel panel-inset guest-share-rates" aria-labelledby="guest-rates-heading">
+        <div class="panel-head"><h2 id="guest-rates-heading" class="panel-title">参考报价方案</h2><span class="note">USD</span></div>
+        <div class="guest-rate-list">
+          ${masked.previewRates.map(rate => `<article class="guest-rate-item${rate.selected ? ' is-selected' : ''}">
+            <div class="guest-rate-carrier">
+              ${rate.logo ? `<img src="../assets/carriers/${e(rate.logo)}" alt=""${rate.logo === 'WARP.svg' ? ' class="carrier-logo-dark"' : ''}>` : ''}
+              <div>
+                <strong>${e(rate.carrierName)}${rate.selected ? ' <span class="status paid">当前推荐/已选</span>' : ''}</strong>
+                <small class="note">${e(rate.serviceName)} · 预计 ${e(rate.days)}${rate.expired ? ' · 参考报价已过期' : ''}</small>
+              </div>
+            </div>
+            <div class="guest-rate-price">
+              <strong>${money(rate.total)}</strong>
+              <button type="button" class="btn small primary" data-action="guest-login-cta" data-token="${e(token)}" data-auth-tab="login">登录后下单</button>
+            </div>
+          </article>`).join('') || '<p class="empty">暂无报价方案，登录后可立即重新计算实时报价。</p>'}
+        </div>
+        <div class="guest-rates-footer">
+          <p class="note">完成登录或注册后，系统将保留上述全部路线、货物与已填联系人表单，并生成您的专属新询价编号。</p>
+          <button type="button" class="btn primary guest-footer-cta" data-action="guest-login-cta" data-token="${e(token)}" data-auth-tab="login">立即登录并进入下单 ${icon('arrow')}</button>
+        </div>
+      </section>
+    </div>
+  </div>`;
+}
+
+export function authView({ tab = 'login', pendingSnapshot = null, profile = {} } = {}) {
+  const masked = pendingSnapshot ? maskShareSnapshot(pendingSnapshot) : null;
+  const activeTab = tab === 'register' ? 'register' : 'login';
+  return `<div class="auth-page">
+    <h1 class="sr-only" tabindex="-1">${activeTab === 'register' ? '注册账号' : '登录客户门户'}</h1>
+    <section class="panel auth-card" aria-labelledby="auth-card-title">
+      <div class="auth-brand"><span>HYE <strong>Freight</strong></span><small>客户门户认证</small></div>
+      ${masked ? `<div class="auth-share-banner" role="status">
+        ${icon('lock')}
+        <div>
+          <strong>登录后立即解锁完整询价单（${e(masked.maskedQuoteId)}）</strong>
+          <p>${e(masked.originLabel)} → ${e(masked.destinationLabel)}（${e(masked.cargoSummary)}）。完成${activeTab === 'register' ? '注册' : '登录'}后将自动为您生成全新独立询价单，含全部联系人和交接资料。</p>
+        </div>
+      </div>` : ''}
+      <div class="tab-list auth-tabs" role="tablist" aria-label="登录或注册">
+        <button type="button" role="tab" aria-selected="${activeTab === 'login'}" data-action="switch-auth-tab" data-tab="login">账号登录</button>
+        <button type="button" role="tab" aria-selected="${activeTab === 'register'}" data-action="switch-auth-tab" data-tab="register">注册新账号</button>
+      </div>
+      ${activeTab === 'login' ? `<form id="auth-login-form" class="stack">
+        <h2 id="auth-card-title" class="sr-only">账号登录</h2>
+        ${field({ label: '工作邮箱', name: 'email', type: 'email', value: profile.email || 'shipping@example.com', required: true, placeholder: 'name@company.com' })}
+        ${field({ label: '登录密码', name: 'password', type: 'password', value: 'demo123456', required: true, placeholder: '请输入密码' })}
+        <p class="error" id="auth-error" role="alert"></p>
+        <button type="submit" class="btn primary auth-submit">${masked ? '登录并解锁完整报价单' : '登录工作台'} ${icon('arrow')}</button>
+        <button type="button" class="btn auth-demo-btn" data-action="demo-quick-login">一键使用演示客户账号登录</button>
+      </form>` : `<form id="auth-register-form" class="stack">
+        <h2 id="auth-card-title" class="sr-only">注册新账号</h2>
+        ${field({ label: '公司名称', name: 'company', required: true, placeholder: '例如 Acme Trading LLC', attributes: 'maxlength="100"' })}
+        ${field({ label: '联系人姓名', name: 'contact', required: true, placeholder: '例如 王经理', attributes: 'maxlength="70"' })}
+        ${field({ label: '工作邮箱', name: 'email', type: 'email', required: true, placeholder: 'name@company.com', attributes: 'maxlength="100"' })}
+        ${field({ label: '设置密码', name: 'password', type: 'password', required: true, placeholder: '至少 6 位字符', attributes: 'minlength="6"' })}
+        <p class="error" id="auth-error" role="alert"></p>
+        <button type="submit" class="btn primary auth-submit">${masked ? '完成注册并导入询价单' : '注册并进入工作台'} ${icon('arrow')}</button>
+      </form>`}
+    </section>
+  </div>`;
 }
