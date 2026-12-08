@@ -1,8 +1,8 @@
 import {
   billStatusText, billAmountLabel, rebillCollectionRule, rebillCountdownText, rebillMethodText, carrierProfiles, displayAddress, billingRecords, itemCommodities, money, orderDocuments,
   packaging, selectedServices, stopSupplement, totals, customShipmentStops, customCargoRoute
-} from './model.js?v=demo-scenarios-1';
-import { e } from './views.js?v=whole-truck-1';
+} from './model.js?v=quote-progress-1';
+import { e } from './views.js?v=quote-progress-1';
 
 function stop(order, side, title, includeContact = true) {
   const details = order.details ?? {};

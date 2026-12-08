@@ -25,11 +25,6 @@
 .management-primary .list-table-time { width: 155px; }
 .management-primary .list-table-wide { width: 22%; }
 .management-primary .ticket-table-activity { width: 27%; }
-.management-inspector-layout:is([data-management-page="ltl"], [data-management-page="ftl"], [data-management-page="custom"]) .management-list th:nth-child(1) { width: 20%; }
-.management-inspector-layout:is([data-management-page="ltl"], [data-management-page="ftl"], [data-management-page="custom"]) .management-list th:nth-child(2) { width: 33%; }
-.management-inspector-layout:is([data-management-page="ltl"], [data-management-page="ftl"], [data-management-page="custom"]) .management-list th:nth-child(3) { width: 22%; }
-.management-inspector-layout:is([data-management-page="ltl"], [data-management-page="ftl"], [data-management-page="custom"]) .management-list th:nth-child(4) { width: 11%; }
-.management-inspector-layout:is([data-management-page="ltl"], [data-management-page="ftl"], [data-management-page="custom"]) .management-list th:nth-child(5) { width: 14%; }
 .management-primary .status { font-size: 11px; font-weight: 500; }
 .management-primary .status.picked { color: #257242; background: #e5f5e9; }
 .management-inspector-layout .status.pending { color: #805411; background: #fff1d6; }
@@ -152,4 +147,38 @@
   .management-inspector-layout .detail-body { padding: 14px; }
   .inspector-carrier { flex-wrap: wrap; gap: 9px; }
   .ticket-inspector-conversation { padding: 12px; }
+}
+
+/* Orders keep dates adjacent without changing the list/inspector ratio. */
+.management-primary .order-list-table { min-width: 740px; font-size: 12px; }
+.management-primary .order-list-table :is(th, td) { padding-inline: 10px; }
+.order-list-table th:nth-child(1) { width: 18%; }
+.order-list-table th:nth-child(2) { width: 8%; }
+.order-list-table th:nth-child(3) { width: 21%; }
+.order-list-table th:nth-child(4), .order-list-table th:nth-child(5) { width: 13%; }
+.order-list-table th:nth-child(6) { width: 13%; }
+.order-list-table th:nth-child(7) { width: 14%; }
+.order-date-sort { display: inline-flex; align-items: center; gap: 3px; min-height: 24px; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; font-size: inherit; font-weight: inherit; white-space: nowrap; }
+.order-date-sort:hover { color: var(--blue); }
+.order-sort-indicator { width: 12px; height: 12px; rotate: 90deg; opacity: .35; }
+th[aria-sort="ascending"] .order-sort-indicator { rotate: -90deg; color: var(--blue); opacity: 1; }
+th[aria-sort="descending"] .order-sort-indicator { color: var(--blue); opacity: 1; }
+.order-timezone-label { display: block; font-size: 10px; color: var(--muted); font-weight: 400; }
+.order-date-value > time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.management-inspector-layout .order-toolbar-actions .order-reorder-action { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 4px 7px; border: 1px solid var(--blue); border-radius: 4px; background: var(--blue); color: white; font-size: 11px; font-weight: 600; line-height: 1.2; white-space: nowrap; text-decoration: none; }
+.management-primary .order-list-table .order-row-inactive > td { background: #f5f6f8; color: #657182; }
+.management-primary .order-row-inactive :is(.management-record, .list-cell-value, .list-route, small) { color: #657182; }
+.management-primary .order-row-inactive .management-record:hover { color: var(--blue); }
+.management-primary .order-row-inactive .status { background: #e7eaee; color: #5e6978; }
+.management-primary .order-list-table .order-row-inactive.table-row-selected > td { background: #eceff3; }
+.management-primary .order-list-table .order-row-inactive:not(.table-row-selected):hover > td { background: #eef0f4; }
+.management-inspector-layout .order-toolbar-actions .order-reorder-action .icon { width: 12px; height: 12px; flex: none; }
+.management-inspector-layout .order-toolbar-actions .order-reorder-action:hover { background: #1243c9; border-color: #1243c9; color: white; }
+.management-inspector-layout .order-toolbar-actions .order-reorder-action:focus-visible { outline: 2px solid #1254ee; outline-offset: 3px; }
+@media (max-width: 1500px) {
+  .management-primary .order-list-table { font-size: 11px; }
+  .management-primary .order-list-table :is(th, td) { padding-inline: 6px; }
+  .management-primary .order-list-table td small { font-size: 10px; }
+  .management-primary .order-list-table th { font-size: 11px; }
+  .management-primary .order-list-table .status { padding-inline: 5px; font-size: 10px; }
 }

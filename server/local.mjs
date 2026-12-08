@@ -64,9 +64,9 @@ const server = createServer(async (req, res) => {
       return;
     }
     const file = resolve(root, '.' + pathname);
-    if (!file.startsWith(root + sep) || !['.html', '.js', '.css', '.png', '.svg', '.jpg', '.json', '.csv', '.tsv', '.woff2'].includes(extname(file))) { res.writeHead(404).end(); return; }
+    if (!file.startsWith(root + sep) || !['.html', '.js', '.css', '.png', '.svg', '.jpg', '.webp', '.json', '.csv', '.tsv', '.woff2'].includes(extname(file))) { res.writeHead(404).end(); return; }
     const body = await readFile(file);
-    const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
+    const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
     res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }); res.end(body);
   } catch (error) {
     if (req.url?.startsWith('/api/')) sendJSON(res, error.status || 500, { message: error.status ? error.message : '本地测试服务暂不可用。' });

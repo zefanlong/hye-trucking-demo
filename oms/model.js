@@ -1,4 +1,5 @@
-import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=demo-scenarios-1';
+import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=quote-progress-1';
+import { quoteFlowState, mergeQuoteBatch, sameRateTerms, matchRate } from './quote-flow.js?v=quote-progress-1';
 
 const liftgateHelp = '现场没有装卸平台或叉车，需要用车尾升降平台在地面和车厢之间装卸货物。';
 const limitedAccessHelp = '车辆进出受限或需要登记通行，例如工地、学校和军事基地。';
@@ -63,13 +64,27 @@ export const packingGroups = { I: 'I', II: 'II', III: 'III' };
 export const hazardIdPattern = '(?:[Uu][Nn]|[Nn][Aa]) *[0-9]{4}';
 const hazardIdFormat = new RegExp('^' + hazardIdPattern + '$');
 export const orderStatuses = {
-  awaiting_payment: '待付款（测试）', ready: '待提货', picked: '已提货', transit: '运输中', delivered: '已签收', cancelled: '已取消'
+  awaiting_payment: '待付款（测试）', ready: '待提货', picked: '已提货', transit: '运输中', delivered: '已签收', cancelled: '已取消', rejected: '已驳回'
 };
 export const canClaimOrder = order => !order?.sandbox && ['picked', 'transit', 'delivered'].includes(order?.status);
 export const orderTypes = { ltl: 'LTL', ftl: 'FTL', custom: '定制服务' };
 export const orderType = order => order.shipment.mode === 'custom' ? 'custom' : shipmentMode(order.shipment);
 export const orderRoute = kind => kind === 'ltl' ? '#orders' : '#orders/' + kind;
 export const orderRecordHref = (kind, record) => orderRoute(kind) + '/' + record.id;
+export const canReorderOrder = order => Boolean(order?.shipment && ['cancelled', 'rejected'].includes(order.status));
+export function prepareOrderReorder(order, preferredUnits = 'imperial') {
+  if (!canReorderOrder(order)) return null;
+  const shipment = structuredClone(order.shipment);
+  shipment.pickupDate = '';
+  if ('deliveryDate' in shipment) shipment.deliveryDate = '';
+  if (shipment.stops) for (const stops of Object.values(shipment.stops)) for (const stop of stops) stop.date = '';
+  const reusableDetails = ['reference', 'notes', 'commodity', 'pickupEnd', ...['origin', 'destination'].flatMap(side =>
+    ['Company', 'Unit', 'Contact', 'Phone', 'PhoneExtension', 'Email', 'Reference', 'Notes', 'OpensAt', 'ClosesAt'].map(field => side + field))];
+  const details = Object.fromEntries(reusableDetails.filter(key => Object.hasOwn(order.details ?? {}, key)).map(key => [key, structuredClone(order.details[key])]));
+  return { sourceOrderId: order.id, shipment, details, units: order.units ?? preferredUnits,
+    fields: { ...structuredClone(order.inquiryContact ?? {}), requirements: order.requirements ?? '' } };
+}
+
 export const chargedBillStatus = '已扣款';
 export const rebillStatuses = { waiting: '等待处理', disputing: '正在申诉', completed: '处理完成' };
 export const rebillCollectionRule = '请在出账后 5 个工作日内发起申诉，逾期未申诉将自动扣款。不含出账当天，工作日按周一至周五计算。';
@@ -332,7 +347,7 @@ export function pricingReady(shipment) {
     && sides.every(side => postalCode(shipment[side]) && Object.hasOwn(addressTypes, addressTypeFor(shipment, side))) && cargoReady(shipment);
 }
 
-function pricingSnapshot(shipment) {
+export function pricingSnapshot(shipment) {
   const stop = side => ({
     zip: postalCode(shipment[side]), type: addressTypeFor(shipment, side),
     services: selectedServices(shipment, side).map(service => service.id)
@@ -347,11 +362,15 @@ function pricingSnapshot(shipment) {
   return { origin: stop('origin'), destination: stop('destination'), items, equipment, pickupDate: shipment.pickupDate, cargoDeclarations: shipment.items.map(item => item.commodities ?? []) };
 }
 
-function pricingChanges(previous, current) {
+// Form serialization may reorder declaration keys without changing their values.
+const declarationJSON = value => JSON.stringify(value, (_, entry) => entry && typeof entry === 'object' && !Array.isArray(entry)
+  ? Object.fromEntries(Object.keys(entry).sort().map(key => [key, entry[key]])) : entry);
+
+export function pricingChanges(previous, current) {
   if (!previous) return ['运输计价信息'];
   const changes = [];
   if (previous.pickupDate !== current.pickupDate) changes.push('提货日期');
-  if (JSON.stringify(previous.cargoDeclarations) !== JSON.stringify(current.cargoDeclarations)) changes.push('货物申报信息');
+  if (declarationJSON(previous.cargoDeclarations) !== declarationJSON(current.cargoDeclarations)) changes.push('货物申报信息');
   for (const side of sides) {
     const label = side === 'origin' ? '提货' : '送货';
     if (previous[side].zip !== current[side].zip) changes.push(label + '邮编');
@@ -372,18 +391,11 @@ function pricingChanges(previous, current) {
 }
 
 export const selectedRate = quote => quote.rates.find(rate => rate.id === quote.selectedRateId);
-const sameRate = (first, second) => Boolean(first && second && first.id === second.id
-  && first.carrierId === second.carrierId && first.total === second.total && first.days === second.days
-  && first.freight === second.freight && first.accessorial === second.accessorial);
+const sameRate = sameRateTerms;
 
 export function quoteStatus(quote) {
-  if (pricingChanges(quote.pricedFor, pricingSnapshot(quote.shipment)).length) return 'stale';
-  if (!quote.rates.length || quote.rates.every(rate => !(rate.expiresAt > Date.now()))) return 'expired';
-  if (!quote.selectedRateId) return 'unselected';
-  const rate = selectedRate(quote);
-  if (!rate) return 'unavailable';
-  if (!(rate.expiresAt > Date.now())) return 'expired';
-  return sameRate(quote.acceptedRate, rate) ? 'valid' : 'changed';
+  const status = quoteFlowState(quote, pricingChanges(quote.pricedFor, pricingSnapshot(quote.shipment)).length > 0);
+  return status === 'valid' && quote.acceptedFor && pricingChanges(quote.acceptedFor, quote.pricedFor).length ? 'changed' : status;
 }
 
 function ratesFor(shipment, quoteId) {
@@ -430,10 +442,12 @@ function priceQuote(quote, shipment) {
   const pricedFor = pricingSnapshot(shipment);
   const changes = pricingChanges(quote.pricedFor, pricedFor);
   const rates = ratesFor(shipment, quote.id);
-  const current = rates.find(rate => rate.id === quote.selectedRateId);
+  const current = matchRate(quote.acceptedRate, rates) ?? rates.find(rate => rate.id === quote.selectedRateId);
   return {
-    ...quote, shipment, pricedFor, rates, date: dateInZone(),
+    ...quote, shipment, pricedFor, rates, selectedRateId: current?.id ?? quote.selectedRateId, date: dateInZone(),
+    query: undefined, providerError: '',
     acceptedRate: sameRate(quote.acceptedRate, current) ? current : quote.acceptedRate,
+    acceptedFor: quote.acceptedFor ?? (quote.acceptedRate ? quote.pricedFor : null),
     changeReason: changes.length ? changes.join('、') : quote.changeReason
   };
 }
@@ -937,14 +951,10 @@ export function saveQuote(shipment, previousId, supplemental = {}) {
   return storeQuote(state, priceQuote({ ...previous, id: previous?.id ?? idFor('QT-'), stage: 'compare', details }, shipment));
 }
 
-// One comparison list; provenance stays on each rate so API prices never enter demo billing.
-export function saveWarpQuote(shipment, provider, previousId, supplemental = {}, providerError = '') {
-  const state = currentState();
-  const previous = state.orders.some(order => order.quoteId === previousId) ? null : state.quotes.find(entry => entry.id === previousId);
-  const id = previous?.id ?? idFor('QT-');
+export function warpQuoteRates(provider) {
   const options = provider?.options ?? (provider ? [provider] : []);
   const logos = { WTCH: 'WARP.svg', EXLA: 'EXLA.png', RLCA: 'RLCA.png', CNWY: 'XPOL.png', FWRA: 'FWDN.png', FWDN: 'FWDN.png', ABFS: 'ABFS.png', CCYQ: 'CCFS.svg', AACT: 'AACT.png', FXNL: 'FXFE.png', FXFE: 'FXFE.png', SAIA: 'SAIA.png', DYLT: 'DYLT.png', ODFL: 'ODFL.png' };
-  const rates = options.map(option => {
+  return options.map(option => {
     const code = option.carrierCode || (option.sourceName === 'WARP' || !option.carrierName ? 'WTCH' : '');
     const service = { STANDARD: '标准方案', GUARANTEED: '保证送达', STD: '标准方案' }[option.serviceLevel] || option.serviceLevel || option.vehicle;
     return { id: 'warp-' + option.quoteId, carrierId: option.sourceName === 'WARP' || !option.carrierName ? 'warp' : 'api-' + code,
@@ -954,10 +964,19 @@ export function saveWarpQuote(shipment, provider, previousId, supplemental = {},
       days: option.transitDays == null ? '待确认' : Number(option.transitDays.toFixed(2)) + ' 天（API 返回）',
       businessDays: [], deliveryDate: option.deliveryDate };
   });
+}
+
+// One comparison list; provenance stays on each rate so API prices never enter demo billing.
+export function saveWarpQuote(shipment, provider, previousId, supplemental = {}, providerError = '') {
+  const state = currentState();
+  const previous = state.orders.some(order => order.quoteId === previousId) ? null : state.quotes.find(entry => entry.id === previousId);
+  const id = previous?.id ?? idFor('QT-');
+  const rates = warpQuoteRates(provider);
   return storeQuote(state, { id, stage: 'compare', source: 'warp-v2', provider, providerError,
     shipment: structuredClone(shipment), pricedFor: pricingSnapshot(shipment), rates,
-    date: dateInZone(), details: { ...previous?.details, ...supplemental }, selectedRateId: '', acceptedRate: null,
-    changeReason: previous ? '承运商报价已更新，请重新选用报价。' : '' });
+    date: dateInZone(), details: { ...previous?.details, ...supplemental }, selectedRateId: previous?.selectedRateId ?? '', acceptedRate: previous?.acceptedRate ?? null,
+    acceptedFor: previous?.acceptedFor ?? (previous?.acceptedRate ? previous.pricedFor : null),
+    changeReason: previous ? '承运商报价已更新，请核对最新条件。' : '' });
 }
 
 export function updateQuote(id, update) {
@@ -965,6 +984,36 @@ export function updateQuote(id, update) {
   const quote = state.quotes.find(entry => entry.id === id);
   if (!quote || state.orders.some(order => order.quoteId === id)) return null;
   return storeQuote(state, { ...quote, ...update });
+}
+
+export function beginQuoteQuery(id, source = 'demo') {
+  const state = currentState(), quote = state.quotes.find(entry => entry.id === id);
+  if (!quote || state.orders.some(order => order.quoteId === id) || !pricingReady(quote.shipment)) return null;
+  return storeQuote(state, { ...quote, rates: [], providerError: '', pricedFor: pricingSnapshot(quote.shipment),
+    acceptedRate: quote.acceptedRate ?? selectedRate(quote) ?? null,
+    acceptedFor: quote.acceptedFor ?? (quote.acceptedRate ? quote.pricedFor : null),
+    query: { id: idFor('RQ-'), status: 'loading', received: 0, startedAt: Date.now(), source } });
+}
+
+export function appendQuoteBatch(id, roundId, rates) {
+  const state = currentState(), quote = state.quotes.find(entry => entry.id === id);
+  if (!quote || quote.query?.id !== roundId || quote.query.status !== 'loading'
+    || state.orders.some(order => order.quoteId === id)
+    || pricingChanges(quote.pricedFor, pricingSnapshot(quote.shipment)).length) return null;
+  return storeQuote(state, mergeQuoteBatch(quote, rates));
+}
+
+export function finishQuoteQuery(id, roundId, error = '') {
+  const state = currentState(), quote = state.quotes.find(entry => entry.id === id);
+  if (!quote || quote.query?.id !== roundId || quote.query.status !== 'loading') return null;
+  return storeQuote(state, { ...quote, query: { ...quote.query, status: error ? 'error' : 'complete', error, finishedAt: Date.now() } });
+}
+
+export function recoverQuoteQueries() {
+  const state = currentState();
+  const pending = state.quotes.filter(quote => quote.query?.status === 'loading');
+  if (pending.length) persist({ ...state, quotes: state.quotes.map(quote => quote.query?.status === 'loading'
+    ? { ...quote, query: { ...quote.query, status: 'error', error: '上次查询已中断，可重新获取报价。' } } : quote) });
 }
 
 export function refreshQuote(id) {
@@ -980,7 +1029,7 @@ export function chooseRate(id, rateId) {
   const rate = quote?.rates.find(entry => entry.id === rateId);
   if (!rate || !(rate.expiresAt > Date.now()) || quoteStatus(quote) === 'stale'
     || state.orders.some(order => order.quoteId === id)) return null;
-  return storeQuote(state, { ...quote, selectedRateId: rate.id, acceptedRate: rate, stage: 'details', changeReason: '' });
+  return storeQuote(state, { ...quote, selectedRateId: rate.id, acceptedRate: rate, acceptedFor: quote.pricedFor, stage: 'details', changeReason: '' });
 }
 
 export function bookOrder(quoteId) {

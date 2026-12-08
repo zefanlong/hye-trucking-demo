@@ -1,4 +1,5 @@
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=whole-truck-1';
+import { orderListDates } from './order-list.js?v=quote-progress-1';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-1';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
@@ -6,15 +7,14 @@ import {
   hazardClasses, packingGroups, hazardIdPattern, stopSupplement, cargoReady, orderDocuments,
   quoteModes, shipmentMode, quoteEntry, equipmentTypes, equipmentSummary, addressContactFields, ticketStatuses, ticketCategories, billHref,
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
-  canClaimOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket
-} from './model.js?v=demo-scenarios-1';
-import { customRequestChanges } from './custom-changes.js?v=account-layout';
-import { callingCodes, parsePhone } from './phone-input.js?v=phone-input-2';
+  canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket
+} from './model.js?v=quote-progress-1';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-1';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-1';
 
-export const e = value => String(value ?? '').replace(/[&<>"']/g, char => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-})[char]);
-export const icon = (name, className = '') => '<svg class="icon ' + className + '" aria-hidden="true"><use href="#' + name + '"/></svg>';
+import { e, icon } from './html.js?v=quote-progress-1';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-1';
+export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
   ['quote', '快速查价'], ['rates', '报价比较'], ['details', '完善并下单']
@@ -245,10 +245,14 @@ function equipmentPicker(current) {
     ${current && !Object.hasOwn(ftlVehicles, current) ? `<p class="note">历史车型：${e(equipmentTypes[current] ?? current)}</p>` : ''}
   </fieldset>`;
 }
-export function quoteView(shipment, units, hasAssistantDetails = false) {
+function reorderNotice(order) {
+  return order ? `<aside class="reorder-notice" role="status"><strong>快速重下</strong><span>来源 <a class="link" href="${e(orderRecordHref(orderType(order), order))}">${e(order.id)}</a></span><span class="note">已带入原单资料，请重新确认日期${orderType(order) === 'custom' ? '并提交询价' : '并获取报价'}。</span></aside>` : '';
+}
+export function quoteView(shipment, units, hasAssistantDetails = false, reorderOrder) {
   const mode = shipmentMode(shipment);
   const classField = item => mode === 'ltl' ? freightClassField(itemCommodities(item)[0]?.freightClass, true) : '';
   return `<h1 class="sr-only" tabindex="-1">${quoteModes[mode]}询价</h1>
+    ${reorderNotice(reorderOrder)}
     <form id="quote-form" class="stack">
       <section class="panel panel-inset" aria-labelledby="route-heading">
         <div class="panel-head">
@@ -525,14 +529,15 @@ export function customRecordsView(result, filter, tickets) {
     <div class="management-workspace custom-records-workspace"><div class="panel management-list"><div class="table-wrap" tabindex="0" role="region" aria-label="定制询价记录"><table aria-label="定制询价记录"><thead><tr><th>询价编号 / 联系人</th><th>提送货路线 / 货物</th><th>状态 / 报价</th><th>操作</th></tr></thead><tbody id="listing-rows">${rows}</tbody></table></div></div></div>${paginationControls('customRecords', result)}`;
 }
 
-export function customQuoteView(profile, requests, request, addresses, draft, tickets = [], editing) {
+export function customQuoteView(profile, requests, request, addresses, draft, tickets = [], editing, { reorderOrder, draftKey = 'new' } = {}) {
   const heading = '<h1 class="sr-only" tabindex="-1">定制询价</h1>';
   if (request && !editing) return customReceipt(request, heading, tickets);
   const { shipment, details, units, fields } = draft;
   const stops = customShipmentStops(shipment, details);
   return `${heading}<div class="stack custom-quote custom-quote-editor">
+    ${reorderNotice(reorderOrder)}
     ${editing ? `<div class="custom-edit-banner"><div><strong>修改询价资料 · ${e(editing.id)}</strong><p class="note">修改字段会标注「已修改」，提交后生成工单，审核通过后生效。<span id="custom-change-count"></span></p></div><a class="link" href="#custom/${e(editing.id)}">返回记录</a></div>` : ''}
-    <form id="custom-quote-form" class="stack" data-draft-key="${e(editing?.id ?? 'new')}"${editing ? ` data-request="${e(editing.id)}"` : ''}>
+    <form id="custom-quote-form" class="stack" data-draft-key="${e(editing?.id ?? draftKey)}"${editing ? ` data-request="${e(editing.id)}"` : ''}>
       <section class="panel panel-inset custom-route-panel" aria-labelledby="custom-route-heading">
         <div class="panel-head"><h2 class="panel-title" id="custom-route-heading">提送货信息</h2><p class="note">支持多提多卸</p></div>
         <div class="custom-route-overview" id="custom-route-preview">${customRouteSummary(stops, shipment, units)}</div>
@@ -634,7 +639,7 @@ export function compareRates(rates, { carrier = '', service = '', sort = 'price-
 }
 
 export function carrierQuotes(quote, booked = null, rates = quote.rates) {
-  const blocked = ['stale', 'expired'].includes(quoteStatus(quote));
+  const blocked = quoteStatus(quote) === 'stale';
   const cards = rates.map(rate => {
     const action = booked
       ? '<a class="link" href="#orders/' + e(booked.id) + '">查看运单</a>'
@@ -653,8 +658,8 @@ export function carrierQuotes(quote, booked = null, rates = quote.rates) {
       ${rate.provider ? `<div class="rate-costs"><span>API 总价 <strong>${money(rate.total)}</strong></span><details><summary>费用明细</summary><div class="panel-inset"><p class="note">报价编号 ${e(rate.reference)} · ${e(new Date(rate.provider.fetchedAt).toLocaleString('zh-CN'))} 获取</p>${rate.provider.substituted ? '<p class="notice">共享 LTL 已替换为专车，请核对运输方案。</p>' : ''}${rate.provider.charges?.length ? `<dl class="detail-list">${rate.provider.charges.map(row => `<div><dt>${e(row.description || row.code)}</dt><dd>${money(row.cents)}</dd></div>`).join('')}</dl><p class="note">${rate.provider.chargesReconcile ? '费用分项合计与总价一致' : '分项口径未能核对，请以 API 总价为准'}</p>` : ''}<p class="note">Sandbox 参考价，非生产报价或 HYE 最终售价；仅可在本机测试会话确认沙盒下单。</p></div></details></div>` : `<div class="rate-costs"><span>运输费 <strong>${money(rate.freight)}</strong></span><span>附加费 <strong>${money(rate.accessorial)}</strong></span></div>`}
     </article>`;
   }).join('');
-  const empty = quote.rates.length ? '没有符合筛选条件的报价' : '暂无可选报价';
-  return `<div class="carrier-quotes" role="region" aria-label="承运商报价">${cards || `<p class="panel empty">${empty}</p>`}</div>`;
+  const empty = quote.rates.length ? '没有符合筛选条件的报价，可调整筛选条件。' : quote.query?.status === 'loading' ? '' : quoteStatus(quote) === 'error' ? '本次报价获取失败，可重试或转人工询价。' : '暂无可用报价，可调整条件或转人工询价。';
+  return `<div class="carrier-quotes" role="region" aria-label="承运商报价">${cards || (quote.query?.status === 'loading' && !quote.rates.length ? quoteLoadingCards(quote) : `<p class="panel empty">${empty}</p>`)}</div>`;
 }
 
 function includedServiceNames(shipment, side) {
@@ -737,7 +742,7 @@ export function ratesView(quote, booked, message, units, filters) {
       <section class="rate-comparison" aria-labelledby="rate-comparison-heading">
         <div class="panel rate-toolbar"><div class="rate-toolbar-heading"><h2 class="panel-title" id="rate-comparison-heading">承运商报价</h2><p class="note" id="rate-result-count" role="status">${rates.length} 条报价</p></div>${rateFilters(quote, filters)}</div>
         <div class="rate-list-scroll" tabindex="0" role="region" aria-label="报价列表">
-          ${quote.providerError ? '<p class="notice" role="status">WARP 暂未返回报价：' + e(quote.providerError) + '</p>' : ''}
+          <div id="quote-query-notice">${quoteQueryNotice(quote)}</div>
           ${booked ? '<p class="notice">这条报价已生成运单。</p>' : ''}
           ${!booked && pending ? '<p class="notice">当前报价需要更新，更新后即可选用。</p>' : ''}
           ${message ? '<p class="notice">' + e(message) + '</p>' : ''}
@@ -778,10 +783,11 @@ function quickRates(quote, state) {
 }
 
 export function quoteSummary(quote, message = '', review = false) {
+  if (!review) return quoteSidebar(quote, message);
   const state = quoteStatus(quote);
   const current = selectedRate(quote);
   const rate = state === 'valid' ? current : quote.acceptedRate ?? current;
-  const titles = { valid: '报价有效', stale: '报价待更新', expired: '报价已过期', changed: '报价有变化', unavailable: '原报价不可用', unselected: '请选择报价' };
+  const titles = { valid: '报价有效', stale: '报价待更新', expired: '报价已过期', changed: '报价有变化', unavailable: '原报价不可用', unselected: '请选择报价', uncertain: '原方案待确认', loading: '正在获取报价', collecting: '报价陆续返回', empty: '暂无可用报价', error: '报价获取失败' };
   const priceChange = state === 'changed' && current && rate;
   const arrival = rate ? arrivalText(quote, rate) : '';
   const timing = rate ? [['预计时效', e(rate.days)], ['预计送达', e(arrival)], ['有效至', e(validUntil(rate))]] : [];
@@ -913,8 +919,8 @@ export function detailsView(quote, addresses, units) {
         <p id="details-error" class="error" role="alert"></p>
       </form>
       <aside class="panel selected-quote" aria-labelledby="selected-heading">
-        <header class="panel-head ruled"><h2 id="selected-heading" class="panel-title">已选报价</h2></header>
-        <div id="selected-quote-body" class="detail-body">${quoteSummary(quote)}</div>
+        <header class="panel-head ruled"><h2 id="selected-heading" class="panel-title">报价确认</h2><span id="quote-refresh-control">${quoteRefreshControl(quote)}</span></header>
+        <div id="selected-quote-body" class="quote-sidebar-content">${quoteSummary(quote)}</div>
       </aside>
     </div>`;
 }
@@ -1087,9 +1093,9 @@ export function dashboardView({ orders, quotes, tickets }) {
             <table aria-labelledby="dashboard-orders"><thead><tr><th scope="col">运单号 / 路线</th><th scope="col">状态</th><th scope="col">预计送达</th></tr></thead>
             <tbody>${orders.slice(0, 5).map(order => {
               const kind = orderType(order);
-              const arrival = ['delivered', 'cancelled'].includes(order.status)
+              const arrival = ['delivered', 'cancelled', 'rejected'].includes(order.status)
                 ? '—'
-                : order.shipment.pickupDate && order.rate?.businessDays?.length ? e(arrivalText(order, order.rate)) : '待确认';
+                : e(orderListDates(order).delivery.date || '待确认');
               return `<tr><td><a class="link" href="${e(orderRecordHref(kind, order))}">${e(order.id)}</a><small>${routeLabel(order.shipment)}</small></td>
                 <td>${status(order.status, orderStatuses)}</td><td class="dashboard-arrival">${arrival}</td></tr>`;
             }).join('') || emptyRow(3, '暂无运单')}</tbody></table>
@@ -1108,38 +1114,47 @@ function recordLink(href, label, selected) {
 }
 const customOrderStatuses = { ...orderStatuses };
 
-function orderListTiming(order) {
-  let timing;
-  if (order.status === 'inquiry') timing = order.shipment.pickupDate ? ['期望提货', order.shipment.pickupDate] : ['提交日期', order.date || '—'];
-  else if (order.status === 'cancelled') timing = ['', '—'];
-  else {
-    [timing] = orderOverviewSchedule(order);
-    if (timing[0] === '签收结果') timing = ['签收时间', '未记录'];
-  }
-  const [label, value, note] = timing;
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `<time datetime="${e(value)}">${e(value)}</time>` : e(value);
-  return `<span class="list-cell-value">${date}</span>${label ? `<small>${e(label)}${note ? ` · ${e(note)}` : ''}</small>` : ''}`;
+function orderDateCell(value) {
+  const primary = value.date ? `<time datetime="${e(value.date)}">${e(value.date)}</time>` : '待确认';
+  const note = [value.original ? '原计划' : '', value.estimatedFromTransit ? '时效预估' : '', value.time].filter(Boolean).join(' · ');
+  return `<span class="list-cell-value order-date-value"${value.estimatedFromTransit ? ' title="按报价时效的最晚工作日估算，跳过周六、周日，未另计节假日"' : ''}>${primary}</span>${note ? `<small>${e(note)}</small>` : ''}`;
 }
 
+function orderDateHeader(label, key, filter) {
+  const active = filter.sortBy === key;
+  const direction = active ? filter.sortDirection ?? 'asc' : '';
+  return [`<button class="order-date-sort" type="button" data-action="order-date-sort" data-sort="${key}" aria-label="按${label}日期${direction === 'asc' ? '降序' : '升序'}排列">${label}${icon('chev', 'order-sort-indicator')}</button><small class="order-timezone-label">当地时间</small>`, 'order-list-' + key, active ? direction === 'desc' ? 'descending' : 'ascending' : 'none'];
+}
+function orderTransportContent(order, kind) {
+  const { shipment } = order;
+  if (kind === 'ftl') return `<span class="list-cell-value">${e(equipmentTypes[shipment.equipment] || '车型待确认')}</span><small>${e(shipment.vehicleCount || '—')} 辆</small>`;
+  if (kind === 'custom') {
+    const stops = customShipmentStops(shipment, order.details);
+    return `<span class="list-cell-value">${stops.origin.length} 提 ${stops.destination.length} 卸</span>${shipment.items?.length ? `<small>${e(cargoLabel(shipment))}</small>` : ''}`;
+  }
+  const cargo = shipment.items?.length ? cargoLabel(shipment).split(' · ') : [];
+  return cargo.length ? `<span class="list-cell-value">${e(cargo[0])}</span><small>${e(cargo.slice(1).join(' · '))}</small>` : '<span class="note">待确认</span>';
+}
 export function orderRows(orders, selectedId, kind) {
   const statuses = kind === 'custom' ? customOrderStatuses : orderStatuses;
   return orders.map(order => {
-    const references = [order.details?.originReference && '提货 ' + order.details.originReference,
-      order.details?.destinationReference && '送货 ' + order.details.destinationReference].filter(Boolean);
-    if (!references.length && order.reference) references.push(order.reference);
-    const route = order.shipment.mode === 'custom' ? routeLabel(order.shipment) : `<span class="list-route"><span>${e(shortAddress(order.shipment.origin))}</span><span class="list-route-destination">${icon('arrow')}${e(shortAddress(order.shipment.destination))}</span></span>`;
-    const timing = orderListTiming(order);
+    const inactive = ['cancelled', 'rejected'].includes(order.status);
+    const rowClasses = [order.id === selectedId && 'table-row-selected', inactive && 'order-row-inactive'].filter(Boolean).join(' ');
+    const reference = order.reference || [order.details?.originReference && '提货 ' + order.details.originReference, order.details?.destinationReference && '送货 ' + order.details.destinationReference].filter(Boolean).join(' · ');
+    const route = `<span class="list-route"><span>${e(shortAddress(order.shipment.origin))}</span><span class="list-route-destination">${icon('arrow')}${e(shortAddress(order.shipment.destination))}</span></span>`;
+    const dates = orderListDates(order);
     const number = String(order.proNumber ?? '').trim();
-    const context = order.status === 'inquiry' ? `<span class="list-cell-preview" title="${e(order.requirements)}">${e(order.requirements || '定制询价')}</span>`
-      : `<span class="list-cell-value">${e(carrierName(order.rate ?? {}))}</span>${number ? `<small>PRO ${e(number)}</small>` : ''}`;
-    return `<tr${order.id === selectedId ? ' class="table-row-selected"' : ''}>
-    <td>${recordLink(orderRecordHref(kind, order), order.id, order.id === selectedId)}${references.length ? `<small>${e(references.join(' · '))}</small>` : ''}
-      <div class="list-summary-narrow list-row-context">${route}</div><div class="list-summary-compact list-row-context">${context}</div></td>
-    <td class="list-table-medium">${route}</td><td class="list-table-wide">${context}</td>
-    <td class="list-table-status">${status(order.status, statuses)}<div class="list-summary-narrow list-row-context">${timing}</div></td>
-    <td class="list-table-medium list-table-time">${timing}</td>
-  </tr>`;
-  }).join('') || emptyRow(5, kind === 'custom' ? '没有符合条件的定制服务记录' : '没有符合条件的运单');
+    const carrier = order.status === 'inquiry' ? '<span class="note">待报价</span>' : `<span class="list-cell-value">${e(carrierName(order.rate ?? {}))}</span>${number ? `<small>PRO ${e(number)}</small>` : ''}`;
+    return `<tr${rowClasses ? ` class="${rowClasses}"` : ''}>
+      <td>${recordLink(orderRecordHref(kind, order), order.id, order.id === selectedId)}${reference ? `<small>${e(reference)}</small>` : ''}</td>
+      <td class="order-list-status">${status(order.status, statuses)}</td>
+      <td class="order-list-route">${route}</td>
+      <td class="order-list-pickup">${orderDateCell(dates.pickup)}</td>
+      <td class="order-list-delivery">${orderDateCell(dates.delivery)}</td>
+      <td class="order-list-cargo">${orderTransportContent(order, kind)}</td>
+      <td class="order-list-carrier">${carrier}</td>
+    </tr>`;
+  }).join('') || emptyRow(7, kind === 'custom' ? '没有符合条件的定制服务记录' : '没有符合条件的运单');
 }
 function billOrderCargo(order) {
   const { shipment } = order;
@@ -1172,9 +1187,9 @@ export function billRows(bills, selectedId, { type, ordersById }) {
 }
 const shipmentStageText = { ready: '等待承运商提货', picked: '货物已交接给承运商', transit: '货物正在运往送货地点', delivered: '货物已完成签收' };
 function tracking(order) {
-  if (order.status === 'cancelled') return '';
+  if (canReorderOrder(order)) return '';
   if (order.status === 'awaiting_payment') return '<p class="note">供应商待付款，尚未确认运输安排。</p>';
-  const stages = Object.entries(orderStatuses).filter(([id]) => !['cancelled', 'awaiting_payment'].includes(id));
+  const stages = Object.entries(orderStatuses).filter(([id]) => !['cancelled', 'rejected', 'awaiting_payment'].includes(id));
   const progress = stages.findIndex(([id]) => id === order.status);
   return `<ol class="order-progress inspector-progress" aria-label="运输节点">${stages.map(([id, name], index) => {
     const event = order.trackingEvents?.find(event => event.status === id);
@@ -1185,20 +1200,13 @@ function tracking(order) {
 }
 
 function orderOverviewSchedule(order) {
-  if (order.status === 'awaiting_payment') return [['付款状态', 'WARP 测试账户待付款，未确认扣款'], ['计划提货', order.shipment.pickupDate || '待确认']];
-  if (order.status === 'cancelled') return [['运输状态', '运单已取消。']];
-  if (order.status === 'delivered') {
-    const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(order.deliveredAt);
-    const delivered = new Date(order.deliveredAt ?? NaN);
-    if (!Number.isFinite(delivered.getTime())) return [['签收结果', '已签收']];
-    if (dateOnly) return [['签收日期', order.deliveredAt]];
-    return [['签收时间', new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' }).format(delivered)]];
-  }
-  const { shipment, rate, details } = order;
-  const eta = shipment.pickupDate && rate.businessDays?.length ? arrivalText(order, rate) : '待确认';
-  if (order.status !== 'ready') return [['预计送达', shipment.mode === 'custom' ? shipment.deliveryDate || '待确认' : eta]];
-  const time = shipment.mode !== 'custom' && shipment.pickupTime && [shipment.pickupTime, details?.pickupEnd].filter(Boolean).join('–');
-  return [['计划提货', shipment.pickupDate || '待确认', shipment.pickupDate && time ? `${time}（当地）` : ''], ['预计送达', shipment.mode === 'custom' ? shipment.deliveryDate || '待确认' : eta]];
+  const dates = orderListDates(order);
+  const display = value => value.date || '待确认';
+  const pickupTime = dates.pickup.time ? `${dates.pickup.time}（当地）` : '';
+  if (order.status === 'awaiting_payment') return [['付款状态', 'WARP 测试账户待付款，未确认扣款'], ['预计提货', display(dates.pickup), pickupTime]];
+  if (canReorderOrder(order)) return [['运输状态', order.status === 'rejected' ? '运单已驳回。' : '运单已取消。'], ...(order.rejectionReason ? [['驳回原因', order.rejectionReason]] : [])];
+  if (order.status !== 'ready') return [['预计送达', display(dates.delivery)]];
+  return [['预计提货', display(dates.pickup), pickupTime], ['预计送达', display(dates.delivery)]];
 }
 
 function orderOverview(order, tickets, claim) {
@@ -1211,16 +1219,16 @@ function orderOverview(order, tickets, claim) {
   const priority = pending.filter(needsAttention).sort((first, second) => Number(second.customerActionRequired === true) - Number(first.customerActionRequired === true));
   const endpoint = (side, pin, label) => `<div class="order-overview-stop"><span class="overview-pin${side === 'destination' ? ' destination' : ''}" aria-hidden="true">${pin}</span><div><span class="note">${label}</span><strong>${e(shortAddress(shipment[side]) || '—')}</strong></div></div>`;
   const latestEvent = order.trackingEvents?.at(-1);
-  const latest = latestEvent?.text || (order.status === 'cancelled' ? '运单已取消' : order.status === 'awaiting_payment' ? '供应商待付款，尚未确认运输安排' : shipmentStageText[order.status] || orderStatuses[order.status]);
+  const latest = latestEvent?.text || (order.status === 'cancelled' ? '运单已取消' : order.status === 'rejected' ? '运单已驳回，可修改资料后重新下单' : order.status === 'awaiting_payment' ? '供应商待付款，尚未确认运输安排' : shipmentStageText[order.status] || orderStatuses[order.status]);
   const cargo = shipment.items?.length ? cargoLabel(shipment) : shipment.mode === 'ftl' ? equipmentSummary(shipment) : '';
   return `<div class="order-overview inspector-overview">
     <section class="inspector-shipment" aria-label="承运商与路线">
-      <div class="inspector-carrier">${carrierIdentity(rate, '')}<div class="inspector-pro"><span class="note">PRO</span><strong class="order-pro-number">${e(proNumber || (order.status === 'cancelled' ? '未记录' : '待回传'))}</strong></div></div>
+      <div class="inspector-carrier">${carrierIdentity(rate, '')}<div class="inspector-pro"><span class="note">PRO</span><strong class="order-pro-number">${e(proNumber || (canReorderOrder(order) ? '未记录' : '待回传'))}</strong></div></div>
       ${shipment.mode === 'custom' && shipment.stops ? customRouteSummary(customShipmentStops(shipment, order.details), shipment, order.units) : `<div class="inspector-route">${endpoint('origin', 'A', '提货')}${endpoint('destination', 'B', '送货')}</div>`}
     </section>
     ${orderOverviewActivity(priority, '需关注', true)}
     <section class="inspector-latest" aria-label="最新动态"><div class="panel-head"><h3 class="subhead">最新动态</h3>${latestEvent ? `<span class="note">${ticketTime(latestEvent.at)}</span>` : ''}</div><p>${e(latest)}</p><dl>${orderOverviewSchedule(order).map(([label, value, note]) => `<div><dt>${label}</dt><dd>${e(value)}${note ? `<small>${e(note)}</small>` : ''}</dd></div>`).join('')}</dl></section>
-    ${order.status !== 'cancelled' ? `<section class="order-overview-section inspector-tracking"><h3 class="subhead">运输进度</h3>${tracking(order)}</section>` : ''}
+    ${!canReorderOrder(order) ? `<section class="order-overview-section inspector-tracking"><h3 class="subhead">运输进度</h3>${tracking(order)}</section>` : ''}
     ${cargo ? `<p class="inspector-cargo"><span>货物摘要</span>${e(cargo)}</p>` : ''}
     ${orderOverviewActivity(pending.filter(ticket => !needsAttention(ticket)), '变更申请')}
     ${orderOverviewActivity(resolved, '变更记录')}
@@ -1423,7 +1431,7 @@ export function orderDetail(order, activeTab, totalCount, claim, kind, changes) 
   const cancel = canEdit ? `<button class="link order-cancel-action" type="button" data-action="cancel-order" data-order="${e(order.id)}" aria-label="取消订单" aria-haspopup="dialog">${orderActionText('取消订单', '取消')}</button>` : '';
   const claims = canClaimOrder(order) ? caseEntry('claims', order, claim, '索赔') : '';
   const controls = `<div class="order-toolbar">${tabList('order', '运单详情标签', orderTabs, activeTab)}
-    <div class="order-toolbar-actions" role="group" aria-label="运单操作">${edit}
+    <div class="order-toolbar-actions" role="group" aria-label="运单操作">${canReorderOrder(order) ? `<button class="btn primary order-reorder-action" type="button" data-action="reorder-order" data-order="${e(order.id)}">${icon('reorder')}快速重下</button>` : ''}${edit}
       <button class="link" type="button" data-action="new-ticket" data-order="${e(order.id)}" aria-label="创建工单" aria-haspopup="dialog">${orderActionText('创建工单', '工单')}</button>${claims}${cancel}
     </div>
   </div>`;
@@ -1503,15 +1511,15 @@ function managementDetail(title, body, id, actions = '', tabs = '') {
       ${actions ? `<div class="actions management-detail-actions">${actions}</div>` : ''}</header>${tabs}
   </div><div class="management-detail-scroll"${tabs ? '' : ' tabindex="0" role="region" aria-labelledby="detail-title"'}>${body}</div>`;
 }
-function managementPage({ title, kind, label, tabs = '', toolbar, headers, rows, detail, result }) {
+function managementPage({ title, kind, label, tabs = '', toolbar, headers, rows, detail, result, tableClass = '' }) {
   return `<h1 class="sr-only" tabindex="-1">${title}</h1>
     <div class="management-workspace management-inspector-layout" data-management-page="${kind}">
       <section class="panel management-primary" aria-label="${label}">
         <div class="management-tools" data-filters="${kind}">${tabs}${toolbar}</div>
-        <div class="management-list"><div class="table-wrap" tabindex="0" role="region" aria-label="${label}"><table aria-label="${label}">
+        <div class="management-list"><div class="table-wrap" tabindex="0" role="region" aria-label="${label}"><table aria-label="${label}"${tableClass ? ` class="${tableClass}"` : ''}>
           <thead><tr>${headers.map(header => {
-            const [name, className] = typeof header === 'string' ? [header] : header;
-            return `<th scope="col"${className ? ` class="${className}"` : ''}>${name}</th>`;
+            const [name, className, sort] = typeof header === 'string' ? [header] : header;
+            return `<th scope="col"${className ? ` class="${className}"` : ''}${sort ? ` aria-sort="${sort}"` : ''}>${name}</th>`;
           }).join('')}</tr></thead><tbody id="listing-rows">${rows}</tbody>
         </table></div></div>${paginationControls(kind, result)}
       </section>
@@ -1545,15 +1553,17 @@ export function paginationControls(kind, { page, size, pageCount, total, offset,
 }
 
 export function ordersView(result, filter, detail, totalCount, activeTab, counts, claim, kind, changes) {
-  const visibleStatuses = Object.fromEntries(Object.entries(orderStatuses).filter(([key]) => !['awaiting_payment', 'cancelled'].includes(key) || counts[key] > 0 || filter.status === key));
+  const visibleStatuses = Object.fromEntries(Object.entries(orderStatuses).filter(([key]) => !['awaiting_payment', 'cancelled', 'rejected'].includes(key) || counts[key] > 0 || filter.status === key));
   return managementPage({
     title: '订单管理', kind, label: orderTypes[kind] + '列表', result,
     tabs: managementTabs('运输类型', Object.entries(orderTypes).map(([key, label]) => [key, orderRoute(key), label]), kind),
     toolbar: kind === 'custom'
-      ? managementToolbar(customOrderStatuses, filter, counts, '搜索记录编号、线路或需求')
+      ? managementToolbar(visibleStatuses, filter, counts, '搜索记录编号、线路或需求')
       : managementToolbar(visibleStatuses, filter, counts, '搜索运单号、PRO、参考号或线路'),
-    headers: [kind === 'custom' ? '记录编号' : '运单号', ['提送货路线', 'list-table-medium'],
-      [kind === 'custom' ? '需求 / 承运商' : '承运商 / PRO', 'list-table-wide'], ['状态', 'list-table-status'], ['关键时间', 'list-table-medium list-table-time']],
+    tableClass: 'order-list-table',
+    headers: ['运单号 / 参考号', ['状态', 'order-list-status'], ['提送货路线', 'order-list-route'],
+      orderDateHeader('预计提货', 'pickup', filter), orderDateHeader('预计送达', 'delivery', filter),
+      ['运输内容', 'order-list-cargo'], ['承运商 / PRO', 'order-list-carrier']],
     rows: orderRows(result.rows, detail?.id, kind), detail: orderDetail(detail, activeTab, totalCount, claim, kind, changes)
   });
 }

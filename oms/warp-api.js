@@ -95,12 +95,12 @@ export function normalizeWarpOptions(data, requestedMode, environment = 'staging
   return { source: 'warp-v2', environment, options, rejectedOptions: data.options.length - options.length };
 }
 
-export async function fetchWarpQuote(shipment) {
+export async function fetchWarpQuote(shipment, { signal } = {}) {
   toWarpRequest(shipment); // Fail before sending an unsupported shipment.
   const base = globalThis.HYE_WARP_CONFIG?.gatewayUrl ?? '';
   const response = await fetch(`${base}/api/warp/quote`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ shipment }),
-    signal: AbortSignal.timeout(50000), credentials: 'same-origin', referrerPolicy: 'no-referrer'
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(50000)]) : AbortSignal.timeout(50000), credentials: 'same-origin', referrerPolicy: 'no-referrer'
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.message || '询价服务不可用。GitHub Pages 需配置独立询价后端；本地可运行 npm start。');

@@ -1,4 +1,5 @@
-import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=warp-sandbox-booking-1';
+import { sortOrderList } from './order-list.js?v=quote-progress-1';
+import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-1';
 import {
   currentState, emptyShipment, exampleShipment, emptyItem, saveQuote, refreshQuote, saveWarpQuote, bookOrder, recordSandboxOrder, saveProfile,
   saveAddress, removeAddress, postalCode, addressValue, unitSettings, dateInZone, billingRecords, billHref, money, billStatusText, billAmountLabel, rebillMethodText, collectRebillEarly, walletSnapshot, rechargeWallet, walletRechargeAmount, walletKinds,
@@ -6,25 +7,28 @@ import {
   addressTypes, shortAddress, stopDetailsReady, cargoReady, emptyCommodity, itemCommodities, hazardDeclarationsReady, stopHoursReady,
   shipmentMode, quoteEntry, quoteModes, orderTypes, orderType, orderRoute, orderRecordHref, saveCustomRequest, addressContactFields, createDemoApiKey, revokeDemoApiKey,
   createTicket, updateTicket, caseTypes, caseKind, caseRoute, caseHref, caseCategory, latestCase, validateCase,
-  canClaimOrder, canRequestOrderChange, editableOrderStops, planOrderChange, planOrderCargoChange, planOrderCancellation, submitOrderChange,
+  canClaimOrder, canReorderOrder, prepareOrderReorder, canRequestOrderChange, editableOrderStops, planOrderChange, planOrderCargoChange, planOrderCancellation, submitOrderChange,
   emptyCustomStop, customShipmentStops, customCargoRoute, customCargoIdentities, exampleCustomShipment, customRequestStatus, customChangeTicket, submitCustomRequestChange, simulateCustomResponse, bookCustomRequest
-} from './model.js?v=demo-scenarios-1';
+} from './model.js?v=quote-progress-1';
+import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-1';
+import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-1';
 import {
   quoteView, ratesView, ordersView, billingView, accountView, accountTabs, walletContent, walletRows, walletRechargeForm, walletRechargeConfirmation, dashboardView, campaignDetails, orderRows, billRows, billDetail,
   addressRows, addressForm, icon, e, detailsView, quoteSummary, confirmationView, carrierQuotes, workflowHeader,
   cargoEditor, cargoTotalsText, cargoItemMetrics, serviceSelectionText, compareRates, orderDetail, customQuoteView, customRecordsView, customInquiryNavigation, customRequestSnapshot, customChangeComparison,
   apiKeyForm, apiKeyResult, ticketRows, ticketDetail, ticketsView, ticketForm, caseForm, caseChargeOptions, paginationControls, pageSizes, quoteAssistantForm, quoteAssistantResult,
+  quoteQueryNotice, quoteRefreshControl,
   orderChangeEditor, orderChangeReview, orderCancellationForm, customRouteSummary, customStopLabel, customStopCargo
-} from './views.js?v=whole-truck-1';
-import { customRequestChanges } from './custom-changes.js?v=account-layout';
-import { renderRouteMap } from './route-map.js?v=zip-suggestions';
-import { orderDocument } from './order-documents.js?v=account-layout';
-import { bindAddressSuggestions } from './address-search.js?v=account-layout';
-import { createSatelliteDrawer } from './satellite-preview.js?v=account-layout';
-import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=account-layout';
-import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=demo-scenarios-1';
-import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=phone-input-2';
-import { quoteProvider } from './quote-provider.js?v=quote-provider-mode-1';
+} from './views.js?v=quote-progress-1';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-1';
+import { renderRouteMap } from './route-map.js?v=quote-progress-1';
+import { orderDocument } from './order-documents.js?v=quote-progress-1';
+import { bindAddressSuggestions } from './address-search.js?v=quote-progress-1';
+import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-1';
+import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-1';
+import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-1';
+import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-1';
+import { quoteProvider } from './quote-provider.js?v=quote-progress-1';
 
 const workspace = document.querySelector('#workspace');
 const workspaceScrolls = () => getComputedStyle(workspace).overflowY === 'auto';
@@ -52,6 +56,7 @@ let assistantDetails = {};
 const quickDrafts = new Map();
 const quickDraftKey = (mode, id) => id || mode;
 const assistantDescriptions = new Map();
+recoverQuoteQueries();
 let units = currentState().profile.units;
 const emptyCustomDraft = () => ({ shipment: { ...emptyShipment(), pickupDate: '', deliveryDate: '' }, details: {}, fields: {}, units: currentState().profile.units });
 let customDraft = emptyCustomDraft();
@@ -69,6 +74,45 @@ let walletRechargeDraft;
 const currentRoute = () => location.hash.slice(1).split('/');
 const navigate = destination => { location.hash = destination; };
 const findQuote = id => currentState().quotes.find(entry => entry.id === id);
+const quoteQueries = createQuoteQueryRunner({ begin: beginQuoteQuery, append: appendQuoteBatch, finish: finishQuoteQuery,
+  changed: onQuoteProgress, getQuote: findQuote, fetchProvider: fetchWarpQuote, mapProvider: warpQuoteRates });
+
+function onQuoteProgress(quote) {
+  const [section, id] = currentRoute();
+  if (id !== quote.id) return;
+  const refresh = toolbarAction.querySelector('[data-action="refresh-rates"]');
+  if (refresh) refresh.disabled = quote.query?.status === 'loading';
+  if (section === 'details') updateSummary(quote);
+  if (section === 'rates') updateRateResults(quote);
+  if (dialog.open && dialog.dataset.quote === quote.id && ['carriers', 'review-carriers'].includes(dialog.dataset.mode)) {
+    const scroller = dialog.scrollTop;
+    const active = document.activeElement?.closest('[data-rate]')?.dataset.rate;
+    dialog.querySelector('#chooser-rates').innerHTML = carrierQuotes(quote);
+    dialog.querySelector('#chooser-query-notice').innerHTML = quoteQueryNotice(quote);
+    dialog.scrollTop = scroller;
+    if (active) dialog.querySelector(`[data-rate="${CSS.escape(active)}"]`)?.focus({ preventScroll: true });
+  }
+}
+
+function updateRateResults(quote) {
+  const root = workspace.querySelector('#rate-results');
+  if (!root) return;
+  const filters = rateFiltersByQuote.get(quote.id) ?? {};
+  for (const [name, values] of [['carrier', quote.rates.map(rate => [rate.carrierId, rate.carrierName || carrierProfiles[rate.carrierId]?.name || rate.carrierId])],
+    ['service', quote.rates.map(rate => [rate.name, rate.name.replace(/^FedEx Freight /, '')])]]) {
+    const select = workspace.querySelector(`[data-rate-filters] [name="${name}"]`);
+    for (const [value, label] of values) if (select && ![...select.options].some(option => option.value === value)) select.add(new Option(label, value));
+  }
+  const rates = compareRates(quote.rates, filters);
+  const scroller = workspace.querySelector('.rate-list-scroll'), top = scroller?.scrollTop;
+  const focus = root.contains(document.activeElement) ? document.activeElement.dataset.rate : '';
+  root.innerHTML = carrierQuotes(quote, currentState().orders.find(order => order.quoteId === quote.id), rates);
+  workspace.querySelector('#rate-result-count').textContent = `${rates.length} 条报价${quote.query?.status === 'loading' ? ' · 继续获取中' : ''}`;
+  const notice = workspace.querySelector('#quote-query-notice');
+  if (notice) notice.innerHTML = quoteQueryNotice(quote);
+  if (scroller) scroller.scrollTop = top;
+  if (focus) root.querySelector(`[data-rate="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+}
 
 function paginate(matches, filter, requested) {
   const { size } = filter;
@@ -128,7 +172,8 @@ function orderFilterResults({ records, filter }) {
     record.shipment.origin, record.shipment.destination, record.requirements, record.proNumber,
     ...Object.values(record.shipment.stops ?? {}).flatMap(stops => stops.flatMap(stop => [stop.address, stop.reference, stop.contact]))
   ].some(field => String(field ?? '').toLowerCase().includes(term)));
-  return statusFilterResults(searched, filter.status);
+  const result = statusFilterResults(searched, filter.status);
+  return { ...result, matches: sortOrderList(result.matches, filter) };
 }
 
 function statusFilterResults(searched, status) {
@@ -433,23 +478,27 @@ function render(moveFocus = false, message = '') {
   let [section, id] = currentRoute();
   if (!section) section = 'dashboard';
   if (section === 'account' && Object.hasOwn(accountTabs, id)) activeAccountTab = id;
+  const reorderOrder = ['quote', 'ftl', 'custom'].includes(section) && id === 'reorder' ? state.orders.find(order => order.id === currentRoute()[2]) : undefined;
+  if (['quote', 'ftl', 'custom'].includes(section) && id === 'reorder' && !canReorderOrder(reorderOrder)) { navigate('orders'); return; }
+  const reorder = reorderOrder ? prepareOrderReorder(reorderOrder, state.profile.units) : undefined;
+  const quoteDraftId = reorderOrder ? 'reorder:' + reorderOrder.id : id;
   const quote = state.quotes.find(quote => quote.id === id);
   const booked = state.orders.find(order => order.quoteId === id);
   const orderListing = section === 'orders' ? currentOrderList(state) : null;
-  const mode = quote ? shipmentMode(quote.shipment) : section === 'ftl' ? 'ftl' : 'ltl';
+  const mode = quote ? shipmentMode(quote.shipment) : reorderOrder ? orderType(reorderOrder) : section === 'ftl' ? 'ftl' : 'ltl';
   const customRequests = state.customRequests ?? [];
   const customEditing = section === 'custom' && id === 'change' ? customRequests.find(request => request.id === currentRoute()[2]) : undefined;
   const customRequest = customEditing ?? customRequests.find(request => request.id === id);
   if (section === 'orders' && id === 'custom' && customRequests.some(request => request.id === currentRoute()[2])) { navigate('custom/' + currentRoute()[2]); return; }
-  if (section === 'custom' && id && !['change', 'records'].includes(id) && !customRequest) { navigate('custom/records'); return; }
+  if (section === 'custom' && id && !['change', 'records', 'reorder'].includes(id) && !customRequest) { navigate('custom/records'); return; }
   if (section === 'custom' && id === 'change' && (!customEditing || customEditing.orderId || customChangeTicket(customEditing, state.tickets))) {
     navigate(customEditing ? 'custom/' + customEditing.id : 'custom/records'); return;
   }
-  if (section === 'custom' && (id === 'change' || !id)) {
-    const key = customEditing?.id ?? 'new';
+  if (section === 'custom' && (id === 'change' || id === 'reorder' || !id)) {
+    const key = reorderOrder ? 'reorder:' + reorderOrder.id : customEditing?.id ?? 'new';
     if (key !== customDraftKey) {
       customDraftKey = key;
-      customDraft = customDrafts.get(key) ?? (customEditing ? { shipment: structuredClone(customEditing.shipment ?? { ...emptyShipment(), origin: customEditing.origin ?? '', destination: customEditing.destination ?? '' }), details: structuredClone(customEditing.details ?? {}),
+      customDraft = customDrafts.get(key) ?? reorder ?? (customEditing ? { shipment: structuredClone(customEditing.shipment ?? { ...emptyShipment(), origin: customEditing.origin ?? '', destination: customEditing.destination ?? '' }), details: structuredClone(customEditing.details ?? {}),
         fields: Object.fromEntries(['contact', 'email', 'phone', 'requirements'].map(name => [name, customEditing[name]])), units: customEditing.units ?? state.profile.units, revision: customEditing.revision ?? 1, reason: '' } : emptyCustomDraft());
       if (customEditing) customDraft.shipment = customCargoIdentities(customDraft.shipment);
     }
@@ -459,18 +508,19 @@ function render(moveFocus = false, message = '') {
   if (section === 'ftl') section = 'quote';
   if (!Object.hasOwn(labels, section) || (['rates', 'details'].includes(section) && !quote)) section = 'quote';
   if (section === 'details' && (!quote.selectedRateId || booked)) section = 'rates';
-  if (section === 'quote' && (!workspace.querySelector('#quote-form') || draftId !== (quote?.id ?? '') || shipmentMode(draft) !== mode)) {
-    const saved = quickDrafts.get(quickDraftKey(mode, quote?.id));
-    draft = structuredClone(saved?.shipment ?? quote?.shipment ?? emptyShipment(mode));
-    assistantDetails = saved?.details ?? {};
-    draftId = quote?.id ?? '';
+  if (section === 'quote' && (!workspace.querySelector('#quote-form') || draftId !== (reorderOrder ? quoteDraftId : quote?.id ?? '') || shipmentMode(draft) !== mode)) {
+    const saved = quickDrafts.get(quickDraftKey(mode, reorderOrder ? quoteDraftId : quote?.id));
+    draft = structuredClone(saved?.shipment ?? reorder?.shipment ?? quote?.shipment ?? emptyShipment(mode));
+    assistantDetails = structuredClone(saved?.details ?? reorder?.details ?? quote?.details ?? {});
+    draftId = reorderOrder ? quoteDraftId : quote?.id ?? '';
+    if (reorder) units = saved?.units ?? reorder.units;
   }
   const navigationSection = ['quote', 'rates', 'details'].includes(section) ? quoteEntry({ mode }) : section;
   const header = workflowHeader(section, quote, booked, mode);
   document.body.classList.toggle('workflow-active', Boolean(header));
   document.body.classList.toggle('custom-inquiry-active', section === 'custom');
   customInquiryNav.hidden = section !== 'custom';
-  customInquiryNav.innerHTML = section === 'custom' ? customInquiryNavigation(id ? 'records' : 'new') : '';
+  customInquiryNav.innerHTML = section === 'custom' ? customInquiryNavigation(id && id !== 'reorder' ? 'records' : 'new') : '';
   if (header) breadcrumb.innerHTML = header.path;
   else breadcrumb.textContent = labels[section];
   const toolbarContent = section === 'custom' && !id
@@ -482,16 +532,18 @@ function render(moveFocus = false, message = '') {
 
   const screens = {
     dashboard: () => dashboardView(state),
-    quote: () => quoteView(draft, units, Object.values(assistantDetails).some(Boolean)),
+    quote: () => quoteView(draft, units, Object.values(assistantDetails).some(Boolean), reorderOrder),
     rates: () => ratesView(quote, booked, message, units, rateFiltersByQuote.get(quote.id) ?? {}),
     details: () => detailsView(quote, state.addresses, units),
-    custom: () => id === 'records' ? customRecordsView(customRecordsResult(state), filters.customRecords, state.tickets) : customQuoteView(state.profile, customRequests, customRequest, state.addresses, customDraft, state.tickets, customEditing),
+    custom: () => id === 'records' ? customRecordsView(customRecordsResult(state), filters.customRecords, state.tickets) : customQuoteView(state.profile, customRequests, customRequest, state.addresses, customDraft, state.tickets, customEditing, { reorderOrder, draftKey: customDraftKey }),
     orders: () => renderOrders(state, orderListing),
     tickets: () => renderTickets(state),
     billing: () => renderBilling(state),
     account: () => accountView(state.profile, state.addresses, state.apiKeys ?? [], activeAccountTab, activeAccountTab === 'balance' ? walletParts(state) : {})
   };
   workspace.innerHTML = screens[section]();
+  const refresh = toolbarAction.querySelector('[data-action="refresh-rates"]');
+  if (refresh && quote) refresh.disabled = quote.query?.status === 'loading';
   initializePhoneInputs(workspace);
   const conversationHistory = workspace.querySelector('.ticket-chat-history');
   if (conversationHistory) conversationHistory.scrollTop = conversationHistory.scrollHeight;
@@ -719,7 +771,7 @@ function readShipment() {
   if (!form) return draft;
   const fields = new FormData(form);
   const ftl = shipmentMode(draft) === 'ftl' ? { equipment: fields.get('equipment'), vehicleCount: Number(fields.get('vehicleCount')) } : {};
-  const legacyDescription = draftId ? findQuote(draftId)?.details?.commodity : '';
+  const legacyDescription = assistantDetails.commodity ?? (draftId ? findQuote(draftId)?.details?.commodity : '');
   const items = readCargo(form, draft.items, units, legacyDescription);
   return { ...draft, ...readStops(fields), ...ftl, pickupDate: fields.get('pickupDate'), items };
 }
@@ -895,14 +947,28 @@ function toggleHazmat(input) {
 function updateSummary(quote, message = '') {
   const summary = workspace.querySelector('#selected-quote-body');
   if (!summary) return;
-  const feesOpen = summary.querySelector('.quote-fees')?.open;
+  if (quote.query?.status === 'loading' && quoteStatus(quote) === 'stale') {
+    quoteQueries.cancel(quote.id);
+    quote = finishQuoteQuery(quote.id, quote.query.id, '计价资料已变化，请按新资料重新获取报价。') ?? quote;
+  }
+  const open = [...summary.querySelectorAll('details[open][data-preserve]')].map(item => item.dataset.preserve);
+  const scrollTop = summary.querySelector('.quote-side-scroll')?.scrollTop ?? 0;
+  const focused = summary.contains(document.activeElement) ? document.activeElement : null;
+  const focusRate = focused?.dataset.rate, focusAction = focused?.dataset.action;
+  const footerFocus = focused?.closest('.quote-side-footer');
   summary.innerHTML = quoteSummary(quote, message);
-  const fees = summary.querySelector('.quote-fees');
-  if (fees && feesOpen) fees.open = true;
+  for (const key of open) summary.querySelector(`[data-preserve="${key}"]`)?.setAttribute('open', '');
+  summary.querySelector('.quote-side-scroll').scrollTop = scrollTop;
+  const refresh = workspace.querySelector('#quote-refresh-control');
+  if (refresh) refresh.innerHTML = quoteRefreshControl(quote);
+  if (focusRate) summary.querySelector(`[data-rate="${CSS.escape(focusRate)}"]`)?.focus({ preventScroll: true });
+  else if (focusAction) summary.querySelector(`[data-action="${CSS.escape(focusAction)}"]`)?.focus({ preventScroll: true });
+  else if (footerFocus) summary.querySelector('.quote-side-footer .btn')?.focus({ preventScroll: true });
 
   for (const side of stopSides) {
     const stop = workspace.querySelector('[data-stop="' + side + '"]');
     const complete = stopDetailsReady(quote, side);
+    if (!stop) continue;
     const status = stop.querySelector('[data-stop-status]');
     stop.querySelector('[data-stop-location]').textContent = shortAddress(quote.shipment[side]) || '待填地址';
     stop.querySelector('[data-service-preview]').textContent = serviceSelectionText(quote.shipment, side);
@@ -913,14 +979,16 @@ function updateSummary(quote, message = '') {
 
 function showConfirmation(quote, message = '') {
   showDialog('确认下单', confirmationView(quote, message), 'review');
+  dialog.dataset.quote = quote.id;
 }
 
 function showCarrierChooser(quote, returnToReview) {
   const back = returnToReview
     ? `<button type="button" class="link" data-action="return-review" data-quote="${e(quote.id)}">返回核对订单</button>`
     : '';
-  showDialog('更换承运商报价', `<p class="note">当前订单资料已保存。选用报价后即可继续。</p>${carrierQuotes(quote)}${back}`,
+  showDialog('更换承运商报价', `<p class="note">当前订单资料已保存。选用报价后即可继续。</p><div id="chooser-query-notice">${quoteQueryNotice(quote)}</div><div id="chooser-rates">${carrierQuotes(quote)}</div><div class="actions"><button type="button" class="btn small" data-action="refresh-rates" data-quote="${e(quote.id)}">重新获取报价</button><button type="button" class="link" data-action="manual-quote" data-quote="${e(quote.id)}">转人工询价</button></div>${back}`,
     returnToReview ? 'review-carriers' : 'carriers');
+  dialog.dataset.quote = quote.id;
 }
 
 function explainIncompletePricing(quote) {
@@ -932,37 +1000,42 @@ function explainIncompletePricing(quote) {
   notify(message);
 }
 
-async function refreshCurrentQuote(id) {
+function refreshCurrentQuote(id) {
   const previous = findQuote(id);
   if (!previous || !pricingReady(previous.shipment)) return null;
-  if (quoteProvider() === 'demo') return refreshQuote(id);
-  const snapshot = structuredClone(previous.shipment);
-  let provider = null, providerError = '';
-  try { provider = await fetchWarpQuote(snapshot); }
-  catch (error) { providerError = error.name === 'TimeoutError' ? 'WARP 询价超时，请稍后更新报价。' : error.message; }
-  if (JSON.stringify(findQuote(id)?.shipment) !== JSON.stringify(snapshot)) throw new Error('资料有变化，请重新查价。');
-  return saveWarpQuote(snapshot, provider, id, previous.details, providerError);
+  if (quoteQueries.running(id)) return previous;
+  const source = quoteProvider();
+  const prepared = source === 'demo' ? refreshQuote(id) : previous;
+  if (!prepared) return null;
+  return quoteQueries.start(prepared, { source, rates: prepared.rates, scenario: prepared.demoScenario || 'normal' });
 }
 
-async function updateRates(id) {
+function updateRates(id) {
   const previous = saveDetails() ?? findQuote(id);
   const invalid = workspace.querySelector('#cargo-editor .cargo-row :invalid');
   if (invalid) { invalid.reportValidity(); return; }
-  let quote;
-  try { quote = await refreshCurrentQuote(id); } catch (error) { notify(error.message); return; }
+  const quote = refreshCurrentQuote(id);
   if (!quote) { explainIncompletePricing(previous); return; }
-  const message = quoteStatus(quote) === 'changed' ? '报价已更新，请确认新价格或换一家承运商。' : '已刷新承运商报价。';
-  if (dialog.open && dialog.dataset.mode === 'review') showConfirmation(quote, message);
-  if (workspace.querySelector('#selected-quote-body')) {
-    updateSummary(quote, message);
-    if (!dialog.open) workspace.querySelector('#selected-quote-body [data-action="refresh-rates"]').focus();
-  } else {
-    render(false, message);
-    toolbarAction.querySelector('[data-action="refresh-rates"]')?.focus();
-  }
+  onQuoteProgress(quote);
 }
 
 const actions = {
+  'edit-quote-input'({ quote: id }) {
+    const quote = saveDetails() ?? findQuote(id);
+    if (quote) navigate(quoteEntry(quote.shipment) + '/' + id);
+  },
+  'manual-quote'({ quote: id }) {
+    const quote = saveDetails() ?? findQuote(id);
+    if (!quote) return;
+    const shipment = { ...structuredClone(quote.shipment), mode: 'custom' };
+    customDrafts.set('new', { shipment, details: structuredClone(quote.details ?? {}), fields: {
+      contact: currentState().profile.contact, email: currentState().profile.email, phone: currentState().profile.phone,
+      requirements: `快速询价 ${quote.id} 未获取到合适报价，请人工确认运输方案。`
+    }, units });
+    customDraftKey = 'manual-transfer:' + id;
+    navigate('custom');
+    notify('已带入提送货、货物及交接资料，请确认后提交人工询价。');
+  },
   'custom-support'({ id }) {
     const state = currentState();
     const request = state.customRequests?.find(entry => entry.id === id);
@@ -1118,7 +1191,7 @@ const actions = {
     if (invalid) { invalid.reportValidity(); return; }
     const returnToReview = dialog.open && dialog.dataset.mode === 'review';
     let quote;
-    try { quote = ['stale', 'expired', 'unavailable'].includes(quoteStatus(previous)) ? await refreshCurrentQuote(id) : previous; } catch (error) { notify(error.message); return; }
+    try { quote = quoteStatus(previous) === 'stale' || quoteStatus(previous) === 'expired' && !previous.rates.some(rate => rate.expiresAt > Date.now()) ? refreshCurrentQuote(id) : previous; } catch (error) { notify(error.message); return; }
     if (!quote) { explainIncompletePricing(previous); return; }
     updateSummary(quote);
     showCarrierChooser(quote, returnToReview);
@@ -1142,7 +1215,7 @@ const actions = {
       showConfirmation(selected, '已选用报价，订单资料已保留。');
     } else {
       if (dialog.open) dialog.close();
-      workspace.querySelector('#selected-quote-body [data-action="refresh-rates"]').focus({ preventScroll: true });
+      workspace.querySelector('.quote-side-footer .btn')?.focus({ preventScroll: true });
     }
   },
   'return-review'({ quote: id }) {
@@ -1157,6 +1230,8 @@ const actions = {
     try {
       const order = rate?.provider ? recordSandboxOrder(id, await bookWarpSandbox(quote)) : bookOrder(id);
       if (!order) { if (quote) showConfirmation(quote, '请确认报价有效并补齐订单资料。'); return; }
+      quoteQueries.cancel(id);
+      finishQuoteQuery(id, quote.query?.id);
       dialog.close(); draft = emptyShipment(); units = currentState().profile.units;
       notify(order.sandbox ? (order.sandboxResult.status === 'awaiting_payment' ? 'WARP 沙盒订单已创建，供应商待付款；未记测试扣款。' : 'WARP 沙盒订单已创建，独立测试账本已记账。') : `演示下单成功，已模拟扣款 ${money(order.rate.total)}`);
       navigate('orders/' + order.id);
@@ -1309,6 +1384,18 @@ const actions = {
     workspace.querySelector('[data-action="new-api-key"]')?.focus();
     notify('密钥已停用');
   },
+  'order-date-sort'({ sort }, button) {
+    if (!['pickup', 'delivery'].includes(sort)) return;
+    const kind = button.closest('[data-management-page]')?.dataset.managementPage;
+    if (!Object.hasOwn(orderTypes, kind)) return;
+    const filter = filters[kind];
+    filter.sortDirection = filter.sortBy === sort && filter.sortDirection !== 'desc' ? 'desc' : 'asc';
+    filter.sortBy = sort;
+    filter.page = 1;
+    history.replaceState(null, '', orderRoute(kind));
+    render();
+    workspace.querySelector(`[data-action="order-date-sort"][data-sort="${sort}"]`)?.focus({ preventScroll: true });
+  },
   'list-status-filter'({ status }, button) {
     const kind = button.closest('[data-filters]').dataset.filters;
     if (filters[kind].status === status) return;
@@ -1321,6 +1408,12 @@ const actions = {
   },
   'list-page'({ list, page }) {
     changeListPage(list, Number(page));
+  },
+  'reorder-order'({ order: id }) {
+    const order = currentState().orders.find(entry => entry.id === id);
+    if (!canReorderOrder(order)) { notify('只有已取消或已驳回的订单可以快速重下'); return; }
+    const kind = orderType(order);
+    navigate((kind === 'custom' ? 'custom' : kind === 'ftl' ? 'ftl' : 'quote') + '/reorder/' + order.id);
   },
   'edit-order'({ order: id }) {
     const order = currentState().orders.find(entry => entry.id === id);
@@ -1433,18 +1526,12 @@ async function saveShipment() {
   const submit = form.querySelector('[type="submit"]');
   const oldLabel = submit.innerHTML;
   quoteRequestRunning = true; submit.disabled = true; submit.textContent = quoteProvider() === 'warp' ? '正在获取报价…' : '正在生成演示报价…';
-  let provider = null, providerError = '';
-  if (quoteProvider() === 'warp') {
-    try { provider = await fetchWarpQuote(snapshot); }
-    catch (error) { providerError = error.name === 'TimeoutError' ? 'WARP 询价超时，请稍后更新报价。' : error.message; }
-  }
+  const source = quoteProvider();
+  const generated = source === 'demo' ? saveQuote(snapshot, draftId, assistantDetails) : saveWarpQuote(snapshot, null, draftId, assistantDetails);
+  const quote = quoteQueries.start(generated, { source, rates: generated.rates, scenario: generated.demoScenario || 'normal' });
   quoteRequestRunning = false;
   if (submit.isConnected) { submit.disabled = false; submit.innerHTML = oldLabel; }
-  if (!form.isConnected) return;
-  if (JSON.stringify(readShipment()) !== JSON.stringify(snapshot)) { form.querySelector('#quote-error').textContent = '询价期间资料有变化，请按新资料重新查价。'; return; }
-  const quote = quoteProvider() === 'demo'
-    ? saveQuote(snapshot, draftId, assistantDetails)
-    : saveWarpQuote(snapshot, provider, draftId, assistantDetails, providerError);
+  if (!quote || !form.isConnected) return;
   assistantDetails = {};
   quickDrafts.delete(quickDraftKey(shipmentMode(draft), draftId));
   workspace.querySelector('#quote-form').dataset.submitted = 'true';
@@ -1669,6 +1756,10 @@ document.addEventListener('submit', event => {
 });
 
 workspace.addEventListener('change', event => {
+  if (event.target.dataset.action === 'quote-demo-scenario') {
+    updateQuote(event.target.dataset.quote, { demoScenario: event.target.value });
+    return;
+  }
   if (event.target.matches('[data-quick-address]')) {
     workspace.querySelector('#quote-error').textContent = '';
     return;
@@ -1786,7 +1877,7 @@ window.addEventListener('hashchange', () => {
   const quickForm = workspace.querySelector('#quote-form');
   draft = readShipment();
   if (quickForm && !quickForm.dataset.submitted) {
-    quickDrafts.set(quickDraftKey(shipmentMode(draft), draftId), { shipment: draft, details: assistantDetails });
+    quickDrafts.set(quickDraftKey(shipmentMode(draft), draftId), { shipment: draft, details: assistantDetails, units });
   }
   const customForm = workspace.querySelector('#custom-quote-form');
   if (customForm && !customForm.dataset.submitted) {
@@ -1808,6 +1899,13 @@ function refreshBillingDate() {
   else if (currentRoute()[0] === 'account' && activeAccountTab === 'balance') refreshWalletAccount();
 }
 setInterval(refreshBillingDate, 60000);
+setInterval(() => {
+  const [section, id] = currentRoute();
+  if (!['details', 'rates'].includes(section) || !id) return;
+  const quote = findQuote(id);
+  const shown = workspace.querySelector('[data-quote-state]')?.dataset.quoteState;
+  if (quote && shown && shown !== quoteStatus(quote)) onQuoteProgress(quote);
+}, 15000);
 window.addEventListener('focus', refreshBillingDate);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshBillingDate(); });
 
