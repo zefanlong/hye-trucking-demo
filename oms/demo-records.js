@@ -1,4 +1,4 @@
-import { demoEvidence } from './demo-evidence.js?v=quote-progress-17';
+import { demoEvidence } from './demo-evidence.js?v=quote-progress-18';
 
 export const demoScenarioVersion = 1;
 

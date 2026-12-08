@@ -1,5 +1,5 @@
-import { orderListDates } from './order-list.js?v=quote-progress-17';
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-17';
+import { orderListDates } from './order-list.js?v=quote-progress-18';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-18';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
@@ -8,12 +8,12 @@ import {
   quoteModes, shipmentMode, quoteEntry, equipmentTypes, equipmentSummary, addressContactFields, ticketStatuses, ticketCategories, billHref,
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket
-} from './model.js?v=quote-progress-17';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-17';
-import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-17';
+} from './model.js?v=quote-progress-18';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-18';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-18';
 
-import { e, icon } from './html.js?v=quote-progress-17';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-17';
+import { e, icon } from './html.js?v=quote-progress-18';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-18';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
@@ -198,14 +198,14 @@ export function deliveryGuide(quote) {
   }
 
   const note = appointed
-    ? '已勾选「预约送货」：承运商派送前将联系收货方确认预约时段，请保持电话与邮箱畅通。'
+    ? '已勾选「预约送货」：派送前承运商将联系收货方协商到货时间（非保证固定时段），请保持电话与邮箱畅通。'
     : !hasValidQuote && ['loading', 'collecting'].includes(state)
-      ? '新报价返回并选用后将同步显示送达日；如需固定时段派送，可在下方勾选「预约送货」。'
+      ? '新报价返回并选用后将同步显示送达日；如需派送前预约协调，可在下方勾选「预约送货」。'
       : !hasValidQuote && state === 'stale'
         ? '点击右侧「保存并重新询价」后，将按新条件刷新预计送达时间。'
         : !hasValidQuote
           ? '在右侧选定或更新有效报价后，此处将同步显示预计送达时间。'
-          : '普通 LTL 默认在收货营业时间内派送；如需固定时段派送，可在下方勾选「预约送货」。';
+          : '普通 LTL 默认在收货营业时间内派送；如需派送前预约协调，可在下方勾选「预约送货」。';
 
   return `<div class="stop-delivery-guide${cls}" data-delivery-guide>
     <div class="stop-delivery-guide-head"><span>预计送达参考</span><strong>${e(value)}</strong></div>
