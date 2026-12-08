@@ -1,5 +1,5 @@
-import { orderListDates } from './order-list.js?v=quote-progress-21';
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-21';
+import { orderListDates } from './order-list.js?v=quote-progress-22';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-22';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
@@ -8,13 +8,13 @@ import {
   quoteModes, shipmentMode, quoteEntry, equipmentTypes, equipmentSummary, addressContactFields, ticketStatuses, ticketCategories, billHref,
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket
-} from './model.js?v=quote-progress-21';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-21';
-import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-21';
+} from './model.js?v=quote-progress-22';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-22';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-22';
 
-import { e, icon } from './html.js?v=quote-progress-21';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-21';
-import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=quote-progress-21';
+import { e, icon } from './html.js?v=quote-progress-22';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-22';
+import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=quote-progress-22';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
@@ -2130,5 +2130,73 @@ export function authView({ tab = 'login', pendingSnapshot = null, profile = {} }
         <button type="submit" class="btn primary auth-submit">${masked ? '完成注册并导入询价单' : '注册并进入工作台'} ${icon('arrow')}</button>
       </form>`}
     </section>
+  </div>`;
+}
+
+export function quoteHistoryDialog(quotes, orders, units = 'imperial', filter = 'all') {
+  const bookedByQuote = new Map(orders.map(order => [order.quoteId, order]));
+  const rows = quotes.filter(quote => {
+    const booked = bookedByQuote.has(quote.id);
+    if (filter === 'pending') return !booked;
+    if (filter === 'booked') return booked;
+    return true;
+  });
+  const pendingCount = quotes.filter(quote => !bookedByQuote.has(quote.id)).length;
+  const bookedCount = quotes.length - pendingCount;
+  const tab = (key, label, count) => `<button type="button" role="tab" aria-selected="${filter === key}" data-action="filter-quote-history" data-filter="${key}">${label} <span>${count}</span></button>`;
+  return `<div class="stack quote-history-dialog">
+    <div class="quote-history-toolbar">
+      <div class="tab-list quote-history-tabs" role="tablist" aria-label="询价历史筛选">
+        ${tab('all', '全部询价', quotes.length)}
+        ${tab('pending', '未下单', pendingCount)}
+        ${tab('booked', '已下单', bookedCount)}
+      </div>
+      <span class="note">共 ${rows.length} 条记录</span>
+    </div>
+    <div class="quote-history-list" role="region" aria-label="完整询价历史">
+      ${rows.map(quote => {
+        const booked = bookedByQuote.get(quote.id);
+        const status = quoteStatus(quote);
+        const stale = !booked && ['stale', 'expired'].includes(status);
+        const ready = !booked && quote.stage === 'details' && quote.selectedRateId;
+        const rate = booked ? booked.rate : selectedRate(quote);
+        const { quantity, weight } = totals(quote.shipment);
+        const { weight: weightUnit, weightFactor } = unitSettings[units] ?? unitSettings.imperial;
+        const pkgType = quote.shipment.items.every(item => item.type === quote.shipment.items[0].type)
+          ? (packaging[quote.shipment.items[0].type] ?? '件') : '件';
+        const cargoSummary = `${quantity} ${pkgType} · ${cargoNumber.format(Math.round(weight * weightFactor))} ${weightUnit}`;
+        const badge = booked
+          ? `<span class="status paid">已下单 · ${e(booked.id)}</span>`
+          : stale
+            ? '<span class="status stale">需更新报价</span>'
+            : ready
+              ? '<span class="status ready">待完善订单</span>'
+              : '<span class="status">待选报价</span>';
+        const actionHref = booked ? `#orders/${e(booked.id)}` : ready ? `#details/${e(quote.id)}` : `#rates/${e(quote.id)}`;
+        const actionText = booked ? '查看运单' : ready ? '继续完善' : '查看报价';
+        return `<article class="quote-history-row">
+          <div class="quote-history-main">
+            <div class="quote-history-route">
+              <strong>${e(shortAddress(quote.shipment.origin) || '待填地址')} → ${e(shortAddress(quote.shipment.destination) || '待填地址')}</strong>
+              <span class="quote-history-mode">${shipmentMode(quote.shipment).toUpperCase()}</span>
+              ${quote.sharedFrom ? '<span class="quote-history-shared">来自分享导入</span>' : ''}
+              ${badge}
+            </div>
+            <div class="quote-history-meta">
+              <span>${e(cargoSummary)}</span>
+              <span>提货 ${e(quote.shipment.pickupDate || '待定')}</span>
+              <span>询价编号 <code>${e(quote.id)}</code></span>
+              ${quote.date ? `<span>创建 ${e(quote.date)}</span>` : ''}
+            </div>
+          </div>
+          <div class="quote-history-side">
+            <div class="quote-history-price">
+              ${rate ? `<strong>${money(rate.total)}</strong><small class="note">${e(carrierName(rate))}</small>` : `<span class="note">${quote.rates?.length ? `${quote.rates.length} 档方案` : '暂无报价'}</span>`}
+            </div>
+            <a class="btn small${ready ? ' primary' : ''}" href="${actionHref}">${actionText}</a>
+          </div>
+        </article>`;
+      }).join('') || '<p class="empty">当前筛选下暂无询价记录</p>'}
+    </div>
   </div>`;
 }

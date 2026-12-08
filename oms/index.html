@@ -7,11 +7,11 @@
   <title>HYE Freight | 客户门户</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230e56ef'/%3E%3Cpath d='M19 16h8v12h10V16h8v32h-8V36H27v12h-8z' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="../assets/leaflet/leaflet.css">
-  <link rel="stylesheet" href="oms.css?v=quote-progress-21">
-  <link rel="stylesheet" href="management.css?v=quote-progress-21">
+  <link rel="stylesheet" href="oms.css?v=quote-progress-22">
+  <link rel="stylesheet" href="management.css?v=quote-progress-22">
   <script defer src="../assets/leaflet/leaflet.js"></script>
-  <script src="warp-config.js?v=quote-progress-21"></script>
-  <script type="module" src="app.js?v=quote-progress-21"></script>
+  <script src="warp-config.js?v=quote-progress-22"></script>
+  <script type="module" src="app.js?v=quote-progress-22"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -48,19 +48,20 @@
       </nav>
       <section class="recent" aria-labelledby="recent-heading">
         <div class="recent-head">
-          <h2 id="recent-heading">最近报价</h2>
-          <span class="recent-count" id="recent-count"></span>
+          <h2 id="recent-heading"><button type="button" class="recent-history-trigger" data-action="open-quote-history" title="查看完整询价历史" aria-haspopup="dialog" aria-controls="dialog"><span>最近报价</span><span class="recent-count" id="recent-count"></span><svg class="icon recent-head-chev" aria-hidden="true"><use href="#chev"/></svg></button></h2>
         </div>
-        <button type="button" class="recent-import-btn" data-action="open-import-share" title="导入分享码或分享链接" aria-haspopup="dialog" aria-controls="dialog"><svg class="icon" aria-hidden="true"><use href="#import"/></svg><span>导入分享码 / 链接</span></button>
         <div class="recent-scroll" tabindex="0" role="region" aria-labelledby="recent-heading">
           <ul id="recent-quotes"></ul>
         </div>
       </section>
-      <a class="sidebar-account" href="#account" data-nav="account" aria-label="账号管理" title="账号管理">
-        <span class="avatar"><svg class="icon" aria-hidden="true"><use href="#user"/></svg></span>
-        <span class="account-label"><strong id="sidebar-contact">演示客户</strong><small id="sidebar-email">shipping@example.com</small></span>
-        <svg class="icon account-chevron" aria-hidden="true"><use href="#chev"/></svg>
-      </a>
+      <div class="sidebar-footer">
+        <button type="button" class="sidebar-import-btn" data-action="open-import-share" title="导入分享码或分享链接" aria-haspopup="dialog" aria-controls="dialog"><svg class="icon" aria-hidden="true"><use href="#import"/></svg><span>导入分享码 / 链接</span></button>
+        <a class="sidebar-account" href="#account" data-nav="account" aria-label="账号管理" title="账号管理">
+          <span class="avatar"><svg class="icon" aria-hidden="true"><use href="#user"/></svg></span>
+          <span class="account-label"><strong id="sidebar-contact">演示客户</strong><small id="sidebar-email">shipping@example.com</small></span>
+          <svg class="icon account-chevron" aria-hidden="true"><use href="#chev"/></svg>
+        </a>
+      </div>
     </aside>
     <div class="workspace">
       <header class="topbar">
