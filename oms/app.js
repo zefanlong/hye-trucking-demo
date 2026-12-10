@@ -1,5 +1,5 @@
-import { sortOrderList } from './order-list.js?v=quote-progress-26';
-import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-26';
+import { sortOrderList } from './order-list.js?v=quote-progress-28';
+import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-28';
 import {
   currentState, emptyShipment, exampleShipment, emptyItem, saveQuote, refreshQuote, saveWarpQuote, bookOrder, recordSandboxOrder, saveProfile,
   saveAddress, removeAddress, postalCode, addressValue, unitSettings, dateInZone, billingRecords, billHref, money, billStatusText, billAmountLabel, rebillMethodText, collectRebillEarly, walletSnapshot, rechargeWallet, walletRechargeAmount, walletKinds,
@@ -10,9 +10,9 @@ import {
   createTicket, updateTicket, caseTypes, caseKind, caseRoute, caseHref, caseCategory, latestCase, validateCase,
   canClaimOrder, canReorderOrder, prepareOrderReorder, canRequestOrderChange, editableOrderStops, planOrderChange, planOrderCargoChange, planOrderCancellation, submitOrderChange,
   emptyCustomStop, customShipmentStops, customCargoRoute, customCargoIdentities, exampleCustomShipment, customRequestStatus, customChangeTicket, submitCustomRequestChange, simulateCustomResponse, bookCustomRequest
-} from './model.js?v=quote-progress-26';
-import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-26';
-import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-26';
+} from './model.js?v=quote-progress-28';
+import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-28';
+import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-28';
 import {
   quoteView, ratesView, ordersView, billingView, accountView, accountTabs, walletContent, walletRows, walletRechargeForm, walletRechargeConfirmation, dashboardView, campaignDetails, orderRows, billRows, billDetail,
   addressRows, addressForm, icon, e, detailsView, quoteSummary, confirmationView, carrierQuotes, workflowHeader,
@@ -22,27 +22,32 @@ import {
   carrierChooserDialog, carrierChooserRows,
   shareQuoteDialog, importShareDialog, receiveShareDialog, guestShareView, authView,
   quoteHistoryDialog, filterQuoteHistory, quoteHistoryTabsMarkup, quoteHistoryResultsMarkup,
+  portalNoticeBar, portalNoticeDialog,
   orderChangeEditor, orderChangeReview, orderCancellationForm, customRouteSummary, customStopLabel, customStopCargo
-} from './views.js?v=quote-progress-26';
+} from './views.js?v=quote-progress-28';
+import {
+  portalNotices, noticesForRoute, dismissPortalNotice
+} from './portal-notices.js?v=quote-progress-28';
 import {
   createShareSnapshot, resolveShareInput, decodeShareToken,
   isClientAuthenticated, setClientAuthenticated, savePendingShareToken, readPendingShareToken
-} from './quote-share.js?v=quote-progress-26';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-26';
-import { renderRouteMap } from './route-map.js?v=quote-progress-26';
-import { orderDocument } from './order-documents.js?v=quote-progress-26';
-import { bindAddressSuggestions } from './address-search.js?v=quote-progress-26';
-import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-26';
-import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-26';
-import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-26';
-import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-26';
-import { quoteProvider } from './quote-provider.js?v=quote-progress-26';
-import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-26';
+} from './quote-share.js?v=quote-progress-28';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-28';
+import { renderRouteMap } from './route-map.js?v=quote-progress-28';
+import { orderDocument } from './order-documents.js?v=quote-progress-28';
+import { bindAddressSuggestions } from './address-search.js?v=quote-progress-28';
+import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-28';
+import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-28';
+import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-28';
+import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-28';
+import { quoteProvider } from './quote-provider.js?v=quote-progress-28';
+import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-28';
 
 const workspace = document.querySelector('#workspace');
 const workspaceScrolls = () => getComputedStyle(workspace).overflowY === 'auto';
 const breadcrumb = document.querySelector('#breadcrumb');
 const customInquiryNav = document.querySelector('#custom-inquiry-nav');
+const portalNotice = document.querySelector('#portal-notice');
 const toolbarAction = document.querySelector('#workflow-action');
 const dialog = document.querySelector('#dialog');
 const satelliteDrawer = createSatelliteDrawer(document.querySelector('#satellite-drawer'));
@@ -84,7 +89,41 @@ let pendingShareContext = null;
 let lastCreatedShare = null;
 let quoteHistoryState = { filter: 'all', query: '' };
 let chooserFilterState = { sort: 'price-asc', carrier: '' };
+let portalNoticeState = { section: '', index: 0, paused: false, timer: null, renderedKey: '' };
 const wideDialogModes = new Set(['history', 'carriers', 'review-carriers', 'review']);
+
+function renderPortalNotice(animate = false) {
+  if (!portalNotice) return;
+  const notices = noticesForRoute(portalNoticeState.section);
+  if (!notices.length) {
+    portalNoticeState.renderedKey = '';
+    portalNotice.innerHTML = '';
+    portalNotice.hidden = true;
+    return;
+  }
+  portalNoticeState.index = ((portalNoticeState.index % notices.length) + notices.length) % notices.length;
+  const key = `${notices[portalNoticeState.index].id}:${portalNoticeState.index}:${notices.length}`;
+  if (!animate && !portalNotice.hidden && portalNoticeState.renderedKey === key) return;
+  portalNoticeState.renderedKey = key;
+  portalNotice.innerHTML = portalNoticeBar(notices, portalNoticeState.index, animate);
+  portalNotice.hidden = false;
+}
+
+function syncPortalNotice(section) {
+  const sectionChanged = portalNoticeState.section !== section;
+  if (sectionChanged) portalNoticeState.index = 0;
+  portalNoticeState.section = section;
+  renderPortalNotice(false);
+  if (!portalNoticeState.timer) {
+    portalNoticeState.timer = setInterval(() => {
+      if (portalNoticeState.paused || dialog.open || document.hidden) return;
+      const notices = noticesForRoute(portalNoticeState.section);
+      if (notices.length <= 1) return;
+      portalNoticeState.index = (portalNoticeState.index + 1) % notices.length;
+      renderPortalNotice(true);
+    }, 4500);
+  }
+}
 
 function refreshCarrierChooserDialog(quote) {
   const host = dialog.querySelector('#chooser-rates');
@@ -580,6 +619,7 @@ function render(moveFocus = false, message = '') {
     document.body.classList.remove('workflow-active', 'custom-inquiry-active');
     customInquiryNav.hidden = true;
     if (guestMode) {
+      syncPortalNotice('');
       breadcrumb.innerHTML = '<span class="guest-topbar-brand">HYE <strong>Freight</strong></span><span class="portal-label">询价分享预览（未登录）</span>';
       toolbarAction.innerHTML = `<button type="button" class="btn small" data-action="guest-login-cta" data-token="${e(token)}" data-auth-tab="register">注册</button><button type="button" class="btn primary small" data-action="guest-login-cta" data-token="${e(token)}" data-auth-tab="login">登录查看完整报价</button>`;
       toolbarAction.hidden = false;
@@ -595,6 +635,7 @@ function render(moveFocus = false, message = '') {
     const pendingToken = readPendingShareToken();
     const pendingSnapshot = decodeShareToken(pendingToken);
     document.body.classList.add('guest-view-active');
+    syncPortalNotice('');
     document.body.classList.remove('workflow-active', 'custom-inquiry-active');
     customInquiryNav.hidden = true;
     breadcrumb.innerHTML = `<span class="guest-topbar-brand">HYE <strong>Freight</strong></span><span class="portal-label">${tab === 'register' ? '注册账号' : '账号登录'}</span>`;
@@ -660,6 +701,7 @@ function render(moveFocus = false, message = '') {
   toolbarAction.innerHTML = toolbarContent;
   toolbarAction.hidden = !toolbarContent;
   renderSidebar(state, navigationSection);
+  syncPortalNotice(section);
 
   const screens = {
     dashboard: () => dashboardView(state),
@@ -1690,6 +1732,21 @@ const actions = {
     quoteHistoryState = { filter: 'all', query: '' };
     showDialog('近一周询价历史', quoteHistoryDialog(state.quotes, state.orders, state.profile.units, quoteHistoryState), 'history');
   },
+  'cycle-notice'({ step }) {
+    const notices = noticesForRoute(portalNoticeState.section);
+    if (notices.length <= 1) return;
+    portalNoticeState.index = (portalNoticeState.index + Number(step || 1) + notices.length) % notices.length;
+    renderPortalNotice(true);
+  },
+  'open-notice-detail'({ id }) {
+    const notice = portalNotices.find(item => item.id === id);
+    if (notice) showDialog(notice.title, portalNoticeDialog(notice));
+  },
+  'dismiss-notice'({ id }) {
+    if (!id) return;
+    dismissPortalNotice(id);
+    renderPortalNotice();
+  },
   'filter-quote-history'({ filter }) {
     quoteHistoryState = { ...quoteHistoryState, filter };
     refreshQuoteHistoryDialog();
@@ -2140,6 +2197,14 @@ workspace.addEventListener('input', event => {
 });
 
 menuButton.addEventListener('click', () => setMenu(menuButton.getAttribute('aria-expanded') === 'false'));
+if (portalNotice) {
+  portalNotice.addEventListener('pointerenter', () => { portalNoticeState.paused = true; });
+  portalNotice.addEventListener('pointerleave', () => { portalNoticeState.paused = false; });
+  portalNotice.addEventListener('focusin', () => { portalNoticeState.paused = true; });
+  portalNotice.addEventListener('focusout', event => {
+    if (!portalNotice.contains(event.relatedTarget)) portalNoticeState.paused = false;
+  });
+}
 shade.addEventListener('click', () => { setMenu(false); menuButton.focus(); });
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;

@@ -7,11 +7,11 @@
   <title>HYE Freight | 客户门户</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230e56ef'/%3E%3Cpath d='M19 16h8v12h10V16h8v32h-8V36H27v12h-8z' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="../assets/leaflet/leaflet.css">
-  <link rel="stylesheet" href="oms.css?v=quote-progress-26">
-  <link rel="stylesheet" href="management.css?v=quote-progress-26">
+  <link rel="stylesheet" href="oms.css?v=quote-progress-28">
+  <link rel="stylesheet" href="management.css?v=quote-progress-28">
   <script defer src="../assets/leaflet/leaflet.js"></script>
-  <script src="warp-config.js?v=quote-progress-26"></script>
-  <script type="module" src="app.js?v=quote-progress-26"></script>
+  <script src="warp-config.js?v=quote-progress-28"></script>
+  <script type="module" src="app.js?v=quote-progress-28"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -34,6 +34,7 @@
     <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
     <symbol id="import" viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
     <symbol id="star" viewBox="0 0 24 24"><polygon points="12 3 14.9 8.9 21.4 9.8 16.7 14.4 17.8 20.9 12 17.8 6.2 20.9 7.3 14.4 2.6 9.8 9.1 8.9 12 3"/></symbol>
+    <symbol id="megaphone" viewBox="0 0 24 24"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Zm13-2.5a6.5 6.5 0 0 1 0 7m3-9.5a10 10 0 0 1 0 12"/></symbol>
   </svg>
   <div class="shell">
     <aside class="sidebar" id="sidebar">
@@ -78,6 +79,7 @@
           <span class="demo-label">演示环境</span>
         </div>
       </header>
+      <aside id="portal-notice" class="portal-notice" aria-label="运营通知与公告" hidden></aside>
       <button type="button" id="nav-shade" class="nav-shade" tabindex="-1" aria-label="关闭导航" hidden></button>
       <main id="workspace" class="page" tabindex="0"></main>
     </div>

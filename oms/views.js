@@ -1,5 +1,5 @@
-import { orderListDates } from './order-list.js?v=quote-progress-26';
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-26';
+import { orderListDates } from './order-list.js?v=quote-progress-28';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-28';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
@@ -9,14 +9,14 @@ import {
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket,
   isRecentQuote
-} from './model.js?v=quote-progress-26';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-26';
-import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-26';
+} from './model.js?v=quote-progress-28';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-28';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-28';
 
-import { e, icon } from './html.js?v=quote-progress-26';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-26';
-import { quoteDemoScenarios } from './quote-flow.js?v=quote-progress-26';
-import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=quote-progress-26';
+import { e, icon } from './html.js?v=quote-progress-28';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-28';
+import { quoteDemoScenarios } from './quote-flow.js?v=quote-progress-28';
+import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=quote-progress-28';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
@@ -2337,6 +2337,44 @@ export function quoteHistoryResultsMarkup({ rows, bookedByQuote }, units = 'impe
       </div>
     </article>`;
   }).join('');
+}
+
+export function portalNoticeBar(notices, index = 0, animate = false) {
+  if (!notices?.length) return '';
+  const safeIndex = ((index % notices.length) + notices.length) % notices.length;
+  const current = notices[safeIndex];
+  const switcher = notices.length > 1 ? `<div class="portal-notice-pager" role="group" aria-label="切换通知">
+    <button type="button" class="portal-notice-step" data-action="cycle-notice" data-step="-1" aria-label="上一条通知">‹</button>
+    <span class="portal-notice-index">${safeIndex + 1}/${notices.length}</span>
+    <button type="button" class="portal-notice-step" data-action="cycle-notice" data-step="1" aria-label="下一条通知">›</button>
+  </div>` : '';
+  return `<div class="portal-notice-inner" data-notice-kind="${e(current.kind)}">
+    <span class="portal-notice-badge">${icon('megaphone')}${e(current.kindLabel)}</span>
+    <button type="button" class="portal-notice-ticker" data-action="open-notice-detail" data-id="${e(current.id)}" aria-haspopup="dialog" aria-controls="dialog">
+      <span class="portal-notice-text${animate ? ' is-switching' : ''}" data-notice-id="${e(current.id)}">${e(current.summary)}</span>
+    </button>
+    <div class="portal-notice-actions">
+      ${switcher}
+      <button type="button" class="link portal-notice-detail-link" data-action="open-notice-detail" data-id="${e(current.id)}">查看详情</button>
+      <button type="button" class="portal-notice-close" data-action="dismiss-notice" data-id="${e(current.id)}" aria-label="关闭此条通知">${icon('close')}</button>
+    </div>
+  </div>`;
+}
+
+export function portalNoticeDialog(notice) {
+  return `<div class="stack notice-detail-dialog">
+    <div class="notice-detail-head" data-notice-kind="${e(notice.kind)}">
+      <span class="portal-notice-badge">${icon('megaphone')}${e(notice.kindLabel)}</span>
+      <span class="note">${e(notice.effectiveWindow)}</span>
+    </div>
+    <p class="notice-detail-scope"><strong>影响/适用范围：</strong>${e(notice.scope)}</p>
+    <ul class="notice-detail-bullets">${notice.bullets.map(item => `<li>${e(item)}</li>`).join('')}</ul>
+    <p class="note">本公告为 HYE Freight 门户演示通知；正式运输时效与费用条款以承运商最新确认及订单协议为准。</p>
+    <div class="actions end">
+      ${notice.action ? `<a class="btn primary small" href="${e(notice.action.href)}" data-action="close-dialog">${e(notice.action.label)} ${icon('arrow')}</a>` : ''}
+      <button type="button" class="btn small" data-action="close-dialog">我知道了</button>
+    </div>
+  </div>`;
 }
 
 export function quoteHistoryDialog(quotes, orders, units = 'imperial', { filter = 'all', query = '' } = {}) {

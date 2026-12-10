@@ -113,7 +113,7 @@ button:disabled { cursor: default; }
   .navigation a .icon { width: 13px; height: 13px; }
 }
 
-.workspace { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); --page-gutter: 16px; }
+.workspace { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); --page-gutter: 16px; }
 .topbar { position: relative; z-index: 4; min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px var(--page-gutter); background: white; border-bottom: 1px solid var(--border); }
 .topbar-context, .topbar-actions { display: flex; align-items: center; gap: 16px; }
 .breadcrumb { display: flex; align-items: center; min-width: 0; gap: 13px; font-size: 15px; font-weight: 600; }
@@ -2024,4 +2024,43 @@ body.guest-view-active .sidebar, body.guest-view-active .mobile-menu, body.guest
   .quote-history-row { flex-wrap: wrap; gap: 10px; }
   .quote-history-side { width: 100%; justify-content: space-between; padding-left: 42px; }
   .quote-history-price { justify-items: start; text-align: left; }
+}
+
+/* Scheme B compact rolling notice banner below topbar. */
+.portal-notice { position: relative; z-index: 3; background: #fff; }
+.portal-notice-inner { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 5px var(--page-gutter); border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.portal-notice-inner[data-notice-kind="weather"] { background: #fff9ed; border-bottom-color: #fde68a; }
+.portal-notice-inner[data-notice-kind="holiday"] { background: #f6f4ff; border-bottom-color: #ddd6fe; }
+.portal-notice-inner[data-notice-kind="campaign"] { background: #eff6ff; border-bottom-color: #bfdbfe; }
+.portal-notice-badge { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.portal-notice-badge .icon { width: 12px; height: 12px; }
+[data-notice-kind="weather"] .portal-notice-badge { background: #ffedd5; color: #9a3412; }
+[data-notice-kind="holiday"] .portal-notice-badge { background: #ede9fe; color: #5b21b6; }
+[data-notice-kind="campaign"] .portal-notice-badge { background: #dbeafe; color: #1e40af; }
+.portal-notice-ticker { flex: 1; min-width: 0; overflow: hidden; border: 0; padding: 0; background: transparent; text-align: left; color: var(--ink); }
+.portal-notice-ticker:hover .portal-notice-text { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+.portal-notice-text { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.portal-notice-text.is-switching { animation: notice-slide-in .18s ease-out; }
+.portal-notice-actions { flex: none; display: flex; align-items: center; gap: 8px; }
+.portal-notice-pager { display: inline-flex; align-items: center; gap: 2px; border: 1px solid rgba(15, 23, 42, .12); border-radius: 999px; background: rgba(255, 255, 255, .7); padding: 1px 4px; }
+.portal-notice-step { border: 0; background: transparent; padding: 0 4px; font-size: 13px; line-height: 1.2; color: #475569; border-radius: 999px; }
+.portal-notice-step:hover { background: rgba(15, 23, 42, .08); color: var(--ink); }
+.portal-notice-index { font-size: 11px; font-variant-numeric: tabular-nums; color: #64748b; padding-inline: 2px; }
+.portal-notice-detail-link { font-size: 12px; font-weight: 500; white-space: nowrap; }
+.portal-notice-close { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #64748b; }
+.portal-notice-close:hover { background: rgba(15, 23, 42, .08); color: var(--ink); }
+.portal-notice-close .icon { width: 13px; height: 13px; }
+.notice-detail-dialog { gap: 12px; }
+.notice-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.notice-detail-scope { margin: 0; padding: 9px 11px; border-radius: 7px; background: #f8fafd; border: 1px solid var(--border); font-size: 13px; color: #243b55; }
+.notice-detail-bullets { margin: 0; padding-left: 18px; display: grid; gap: 7px; font-size: 13px; line-height: 1.55; color: #2c4159; }
+@keyframes notice-slide-in {
+  from { opacity: 0; translate: 0 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-notice-text { animation: none; }
+}
+@media (max-width: 640px) {
+  .portal-notice-detail-link { display: none; }
+  .portal-notice-inner { gap: 7px; padding-block: 6px; }
 }

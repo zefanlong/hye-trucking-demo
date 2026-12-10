@@ -5,6 +5,7 @@ import {
   isClientAuthenticated, maskShareSnapshot, resolveShareInput, setClientAuthenticated
 } from '../oms/quote-share.js';
 import { currentState, dateInZone, exampleShipment, forkSharedQuote, isRecentQuote, saveQuote, chooseRate, toggleQuoteStar, updateQuote } from '../oms/model.js';
+import { dismissPortalNotice, noticesForRoute, readDismissedNotices } from '../oms/portal-notices.js';
 
 function memoryStorage() {
   const map = new Map();
@@ -171,4 +172,22 @@ test('quote history limits recent tabs to last 7 days, supports search, and keep
   assert.ok(dialogHtml.includes('已收藏'));
   assert.ok(dialogHtml.includes('超过7天'));
   assert.ok(dialogHtml.includes('name="historyQuery"'));
+});
+
+test('portal notices follow Scheme B placement and persist dismissals cleanly', () => {
+  const storage = memoryStorage();
+  const dash = noticesForRoute('dashboard', readDismissedNotices(storage));
+  assert.deepEqual(dash.map(n => n.kind), ['weather', 'holiday', 'campaign']);
+
+  for (const route of ['quote', 'rates', 'orders']) {
+    const ops = noticesForRoute(route, readDismissedNotices(storage));
+    assert.deepEqual(ops.map(n => n.kind), ['weather', 'holiday']);
+  }
+  for (const quiet of ['details', 'billing', 'tickets', 'account', 'custom', 'guest-share', 'auth']) {
+    assert.deepEqual(noticesForRoute(quiet, readDismissedNotices(storage)), []);
+  }
+
+  dismissPortalNotice('weather-midwest-snow', storage);
+  assert.deepEqual(noticesForRoute('dashboard', readDismissedNotices(storage)).map(n => n.kind), ['holiday', 'campaign']);
+  assert.deepEqual(noticesForRoute('rates', readDismissedNotices(storage)).map(n => n.kind), ['holiday']);
 });
