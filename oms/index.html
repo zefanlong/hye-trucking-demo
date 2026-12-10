@@ -7,11 +7,11 @@
   <title>HYE Freight | 客户门户</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230e56ef'/%3E%3Cpath d='M19 16h8v12h10V16h8v32h-8V36H27v12h-8z' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="../assets/leaflet/leaflet.css">
-  <link rel="stylesheet" href="oms.css?v=quote-progress-28">
-  <link rel="stylesheet" href="management.css?v=quote-progress-28">
+  <link rel="stylesheet" href="oms.css?v=quote-progress-30">
+  <link rel="stylesheet" href="management.css?v=quote-progress-30">
   <script defer src="../assets/leaflet/leaflet.js"></script>
-  <script src="warp-config.js?v=quote-progress-28"></script>
-  <script type="module" src="app.js?v=quote-progress-28"></script>
+  <script src="warp-config.js?v=quote-progress-30"></script>
+  <script type="module" src="app.js?v=quote-progress-30"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -35,6 +35,10 @@
     <symbol id="import" viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
     <symbol id="star" viewBox="0 0 24 24"><polygon points="12 3 14.9 8.9 21.4 9.8 16.7 14.4 17.8 20.9 12 17.8 6.2 20.9 7.3 14.4 2.6 9.8 9.1 8.9 12 3"/></symbol>
     <symbol id="megaphone" viewBox="0 0 24 24"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Zm13-2.5a6.5 6.5 0 0 1 0 7m3-9.5a10 10 0 0 1 0 12"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.8-6 10-6 10 6 10 6-3.8 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+    <symbol id="eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.3A10.7 10.7 0 0 1 12 6c6.2 0 10 6 10 6a16 16 0 0 1-4 4.5M6.7 6.8C4 8.6 2 12 2 12s3.8 6 10 6c1.5 0 2.9-.3 4-.9"/><path d="M10 10a2.8 2.8 0 0 0 4 4"/></symbol>
+    <symbol id="shield-check" viewBox="0 0 24 24"><path d="M12 3 4.5 6v6c0 4.6 3.2 7.8 7.5 9 4.3-1.2 7.5-4.4 7.5-9V6L12 3Z"/><path d="m9 12.2 2 2 4-4.2"/></symbol>
+    <symbol id="log-out" viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4m5-4 4-4-4-4m4 4H9"/></symbol>
   </svg>
   <div class="shell">
     <aside class="sidebar" id="sidebar">
@@ -58,11 +62,14 @@
       </section>
       <div class="sidebar-footer">
         <button type="button" class="sidebar-import-btn" data-action="open-import-share" title="导入分享码或分享链接" aria-haspopup="dialog" aria-controls="dialog"><svg class="icon" aria-hidden="true"><use href="#import"/></svg><span>导入分享码 / 链接</span></button>
-        <a class="sidebar-account" href="#account" data-nav="account" aria-label="账号管理" title="账号管理">
-          <span class="avatar"><svg class="icon" aria-hidden="true"><use href="#user"/></svg></span>
-          <span class="account-label"><strong id="sidebar-contact">演示客户</strong><small id="sidebar-email">shipping@example.com</small></span>
-          <svg class="icon account-chevron" aria-hidden="true"><use href="#chev"/></svg>
-        </a>
+        <div class="sidebar-account-row">
+          <a class="sidebar-account" href="#account" data-nav="account" aria-label="账号管理" title="账号管理">
+            <span class="avatar"><svg class="icon" aria-hidden="true"><use href="#user"/></svg></span>
+            <span class="account-label"><strong id="sidebar-contact">演示客户</strong><small id="sidebar-email">shipping@example.com</small></span>
+            <svg class="icon account-chevron" aria-hidden="true"><use href="#chev"/></svg>
+          </a>
+          <button type="button" class="sidebar-logout-btn" data-action="demo-logout" title="退出登录 / 前往登录注册页" aria-label="退出登录 / 前往登录注册页"><svg class="icon" aria-hidden="true"><use href="#log-out"/></svg></button>
+        </div>
       </div>
     </aside>
     <div class="workspace">

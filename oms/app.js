@@ -1,5 +1,5 @@
-import { sortOrderList } from './order-list.js?v=quote-progress-28';
-import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-28';
+import { sortOrderList } from './order-list.js?v=quote-progress-30';
+import { fetchWarpQuote, bookWarpSandbox } from './warp-api.js?v=quote-progress-30';
 import {
   currentState, emptyShipment, exampleShipment, emptyItem, saveQuote, refreshQuote, saveWarpQuote, bookOrder, recordSandboxOrder, saveProfile,
   saveAddress, removeAddress, postalCode, addressValue, unitSettings, dateInZone, billingRecords, billHref, money, billStatusText, billAmountLabel, rebillMethodText, collectRebillEarly, walletSnapshot, rechargeWallet, walletRechargeAmount, walletKinds,
@@ -10,9 +10,9 @@ import {
   createTicket, updateTicket, caseTypes, caseKind, caseRoute, caseHref, caseCategory, latestCase, validateCase,
   canClaimOrder, canReorderOrder, prepareOrderReorder, canRequestOrderChange, editableOrderStops, planOrderChange, planOrderCargoChange, planOrderCancellation, submitOrderChange,
   emptyCustomStop, customShipmentStops, customCargoRoute, customCargoIdentities, exampleCustomShipment, customRequestStatus, customChangeTicket, submitCustomRequestChange, simulateCustomResponse, bookCustomRequest
-} from './model.js?v=quote-progress-28';
-import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-28';
-import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-28';
+} from './model.js?v=quote-progress-30';
+import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-30';
+import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-30';
 import {
   quoteView, ratesView, ordersView, billingView, accountView, accountTabs, walletContent, walletRows, walletRechargeForm, walletRechargeConfirmation, dashboardView, campaignDetails, orderRows, billRows, billDetail,
   addressRows, addressForm, icon, e, detailsView, quoteSummary, confirmationView, carrierQuotes, workflowHeader,
@@ -21,27 +21,32 @@ import {
   quoteQueryNotice, quoteRefreshControl, deliveryGuide,
   carrierChooserDialog, carrierChooserRows,
   shareQuoteDialog, importShareDialog, receiveShareDialog, guestShareView, authView,
+  authAgreementDialog, authAgreementBody,
   quoteHistoryDialog, filterQuoteHistory, quoteHistoryTabsMarkup, quoteHistoryResultsMarkup,
   portalNoticeBar, portalNoticeDialog,
   orderChangeEditor, orderChangeReview, orderCancellationForm, customRouteSummary, customStopLabel, customStopCargo
-} from './views.js?v=quote-progress-28';
+} from './views.js?v=quote-progress-30';
 import {
   portalNotices, noticesForRoute, dismissPortalNotice
-} from './portal-notices.js?v=quote-progress-28';
+} from './portal-notices.js?v=quote-progress-30';
 import {
   createShareSnapshot, resolveShareInput, decodeShareToken,
   isClientAuthenticated, setClientAuthenticated, savePendingShareToken, readPendingShareToken
-} from './quote-share.js?v=quote-progress-28';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-28';
-import { renderRouteMap } from './route-map.js?v=quote-progress-28';
-import { orderDocument } from './order-documents.js?v=quote-progress-28';
-import { bindAddressSuggestions } from './address-search.js?v=quote-progress-28';
-import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-28';
-import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-28';
-import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-28';
-import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-28';
-import { quoteProvider } from './quote-provider.js?v=quote-progress-28';
-import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-28';
+} from './quote-share.js?v=quote-progress-30';
+import {
+  AUTH_AGREEMENT_VERSION, DEFAULT_DEMO_ACCOUNT, authAgreements,
+  authenticateDemoAccount, registerDemoAccount, evaluatePasswordStrength, readRememberedEmail
+} from './auth-demo.js?v=quote-progress-30';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-30';
+import { renderRouteMap } from './route-map.js?v=quote-progress-30';
+import { orderDocument } from './order-documents.js?v=quote-progress-30';
+import { bindAddressSuggestions } from './address-search.js?v=quote-progress-30';
+import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-30';
+import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-30';
+import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-30';
+import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-30';
+import { quoteProvider } from './quote-provider.js?v=quote-progress-30';
+import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-30';
 
 const workspace = document.querySelector('#workspace');
 const workspaceScrolls = () => getComputedStyle(workspace).overflowY === 'auto';
@@ -90,6 +95,7 @@ let lastCreatedShare = null;
 let quoteHistoryState = { filter: 'all', query: '' };
 let chooserFilterState = { sort: 'price-asc', carrier: '' };
 let portalNoticeState = { section: '', index: 0, paused: false, timer: null, renderedKey: '' };
+let authUiState = { hasReadTerms: false, registerDraft: {} };
 const wideDialogModes = new Set(['history', 'carriers', 'review-carriers', 'review']);
 
 function renderPortalNotice(animate = false) {
@@ -166,7 +172,7 @@ async function copyShareText(text, fallbackInput, statusNode, successMessage) {
   }
 }
 
-function finishClientAuthentication(profileUpdate = null) {
+function finishClientAuthentication(profileUpdate = null, successMessage = '登录成功，欢迎回来') {
   setClientAuthenticated(true);
   if (profileUpdate) saveProfile({ ...currentState().profile, ...profileUpdate });
   const pendingToken = readPendingShareToken();
@@ -181,7 +187,52 @@ function finishClientAuthentication(profileUpdate = null) {
     return;
   }
   navigate('dashboard');
-  notify('登录成功，欢迎回来');
+  notify(successMessage);
+}
+
+function captureRegisterDraft(form = workspace.querySelector('#auth-register-form')) {
+  if (!form) return authUiState.registerDraft;
+  authUiState.registerDraft = {
+    company: form.elements.company?.value ?? '',
+    contact: form.elements.contact?.value ?? '',
+    email: form.elements.email?.value ?? '',
+    phone: form.elements.phone?.value ?? '',
+    password: form.elements.password?.value ?? '',
+    confirmPassword: form.elements.confirmPassword?.value ?? '',
+    agreed: Boolean(form.elements.agreeTerms?.checked)
+  };
+  return authUiState.registerDraft;
+}
+
+function syncAgreementScrollProgress() {
+  const scroller = dialog.querySelector('.agreement-scroll-body');
+  const confirmBtn = dialog.querySelector('#confirm-agreement-btn');
+  const hint = dialog.querySelector('#agreement-read-hint');
+  const jumpBtn = dialog.querySelector('.agreement-scroll-btn');
+  if (!scroller || !confirmBtn) return;
+  const reachedBottom = authUiState.hasReadTerms || scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 18;
+  confirmBtn.disabled = !reachedBottom;
+  if (reachedBottom) {
+    if (hint) hint.textContent = '已阅读至当前协议末尾，可点击确认同意并继续注册。';
+    if (jumpBtn) jumpBtn.hidden = true;
+  } else {
+    if (hint) hint.textContent = '请向下滚动阅读完协议全文后确认同意';
+    if (jumpBtn) jumpBtn.hidden = false;
+  }
+}
+
+function openAuthAgreementModal(docId = 'terms') {
+  captureRegisterDraft();
+  showDialog('用户服务协议与隐私政策', authAgreementDialog({
+    docId,
+    hasRead: authUiState.hasReadTerms,
+    draftAgree: Boolean(authUiState.registerDraft.agreed)
+  }), 'agreement');
+  const scroller = dialog.querySelector('.agreement-scroll-body');
+  if (scroller) {
+    scroller.addEventListener('scroll', syncAgreementScrollProgress, { passive: true });
+    requestAnimationFrame(syncAgreementScrollProgress);
+  }
 }
 const currentRoute = () => location.hash.slice(1).split('/');
 const navigate = destination => { location.hash = destination; };
@@ -643,7 +694,15 @@ function render(moveFocus = false, message = '') {
       ? `<button type="button" class="btn small" data-action="back-to-guest-share" data-token="${e(pendingToken)}">返回报价预览</button>`
       : '';
     toolbarAction.hidden = !pendingSnapshot;
-    workspace.innerHTML = authView({ tab, pendingSnapshot, profile: state.profile });
+    workspace.innerHTML = authView({
+      tab,
+      pendingSnapshot,
+      profile: state.profile,
+      rememberedEmail: readRememberedEmail(),
+      hasReadTerms: authUiState.hasReadTerms,
+      registerDraft: authUiState.registerDraft,
+      passwordDraft: authUiState.registerDraft.password ?? ''
+    });
     if (moveFocus) workspace.querySelector('h1')?.focus();
     return;
   }
@@ -1797,15 +1856,79 @@ const actions = {
     notify(`已复制分享码 ${code}，请在已登录工作台左侧点「导入分享」`);
   },
   'switch-auth-tab'({ tab }) {
+    captureRegisterDraft();
     navigate('auth/' + (tab === 'register' ? 'register' : 'login'));
   },
+  'toggle-password'(_dataset, button) {
+    const input = button?.parentElement?.querySelector('input');
+    if (!input) return;
+    const revealed = input.type === 'text';
+    input.type = revealed ? 'password' : 'text';
+    button.setAttribute('aria-pressed', String(!revealed));
+    button.innerHTML = icon(revealed ? 'eye' : 'eye-off');
+  },
+  'auth-forgot-password'() {
+    notify(`当前为演示环境：测试账号 ${DEFAULT_DEMO_ACCOUNT.email} 默认密码为 ${DEFAULT_DEMO_ACCOUNT.password}，您也可以随时注册新账号。`);
+  },
+  'open-auth-agreement'({ doc }) {
+    openAuthAgreementModal(doc || 'terms');
+  },
+  'switch-agreement-doc'({ doc }, button) {
+    const root = dialog.querySelector('.agreement-dialog');
+    const scroller = root?.querySelector('.agreement-scroll-body');
+    if (!root || !scroller) return;
+    const nextDoc = authAgreements[doc] ? doc : 'terms';
+    root.dataset.doc = nextDoc;
+    root.querySelectorAll('[data-action="switch-agreement-doc"]').forEach(tab => {
+      tab.setAttribute('aria-selected', String(tab.dataset.doc === nextDoc));
+    });
+    scroller.innerHTML = authAgreementBody(nextDoc);
+    scroller.scrollTop = 0;
+    syncAgreementScrollProgress();
+    button?.focus();
+  },
+  'scroll-agreement-bottom'() {
+    const scroller = dialog.querySelector('.agreement-scroll-body');
+    if (!scroller) return;
+    scroller.scrollTop = scroller.scrollHeight;
+    syncAgreementScrollProgress();
+  },
+  'confirm-auth-agreement'() {
+    authUiState.hasReadTerms = true;
+    authUiState.registerDraft.agreed = true;
+    dialog.close();
+    const box = workspace.querySelector('#auth-agreement-box');
+    const checkbox = workspace.querySelector('#auth-agree-terms');
+    const status = workspace.querySelector('#auth-agreement-status');
+    const readBtn = workspace.querySelector('.auth-read-btn');
+    const errorNode = workspace.querySelector('#auth-error');
+    if (checkbox) checkbox.checked = true;
+    if (box) {
+      box.classList.add('is-read');
+      box.classList.remove('is-error');
+    }
+    if (status) {
+      status.textContent = `已阅读 ${AUTH_AGREEMENT_VERSION}`;
+      status.classList.add('is-read');
+    }
+    if (readBtn) readBtn.textContent = '重温协议内容';
+    if (errorNode) errorNode.textContent = '';
+    notify('已确认阅读并同意用户服务协议与隐私政策');
+  },
   'demo-quick-login'() {
-    finishClientAuthentication();
+    authUiState = { hasReadTerms: false, registerDraft: {} };
+    finishClientAuthentication({
+      company: DEFAULT_DEMO_ACCOUNT.company,
+      contact: DEFAULT_DEMO_ACCOUNT.contact,
+      email: DEFAULT_DEMO_ACCOUNT.email,
+      phone: DEFAULT_DEMO_ACCOUNT.phone
+    });
   },
   'demo-logout'() {
     setClientAuthenticated(false);
     pendingShareContext = null;
-    notify('已退出登录，当前为未登录访客视角');
+    authUiState = { hasReadTerms: false, registerDraft: {} };
+    notify('已退出登录，当前为模拟登录与注册页');
     navigate('auth/login');
   },
   'close-dialog'() { dialog.close(); }
@@ -2017,19 +2140,49 @@ const submits = {
   },
   'auth-login-form'(form) {
     const { email, password } = textFields(form);
-    if (!email || !password) {
-      workspace.querySelector('#auth-error').textContent = '请填写邮箱和密码。';
+    const remember = Boolean(form.elements.remember?.checked);
+    const errorNode = form.querySelector('#auth-error');
+    const result = authenticateDemoAccount({ email, password, remember });
+    if (!result.ok) {
+      if (errorNode) errorNode.textContent = result.error;
+      form.elements[result.field]?.focus();
       return;
     }
-    finishClientAuthentication({ email });
+    authUiState = { hasReadTerms: false, registerDraft: {} };
+    finishClientAuthentication({
+      company: result.account.company,
+      contact: result.account.contact,
+      email: result.account.email,
+      phone: result.account.phone
+    }, '登录成功，欢迎回来');
   },
   'auth-register-form'(form) {
-    const { company, contact, email, password } = textFields(form);
-    if (!company || !contact || !email || !password) {
-      workspace.querySelector('#auth-error').textContent = '请完整填写公司名称、联系人、邮箱与密码。';
+    const draftValues = captureRegisterDraft(form);
+    const errorNode = form.querySelector('#auth-error');
+    const box = form.querySelector('#auth-agreement-box');
+    const result = registerDemoAccount({
+      ...draftValues,
+      hasReadTerms: authUiState.hasReadTerms,
+      agreed: Boolean(form.elements.agreeTerms?.checked)
+    });
+    if (!result.ok) {
+      if (errorNode) errorNode.textContent = result.error;
+      if (result.field === 'agreement') {
+        box?.classList.add('is-error');
+        if (result.needsRead) openAuthAgreementModal('terms');
+        else form.elements.agreeTerms?.focus();
+      } else {
+        form.elements[result.field]?.focus();
+      }
       return;
     }
-    finishClientAuthentication({ company, contact, email });
+    authUiState = { hasReadTerms: false, registerDraft: {} };
+    finishClientAuthentication({
+      company: result.account.company,
+      contact: result.account.contact,
+      email: result.account.email,
+      phone: result.account.phone
+    }, `注册成功，欢迎 ${result.account.contact} 加入 HYE Freight`);
   }
 };
 
@@ -2095,6 +2248,23 @@ document.addEventListener('submit', event => {
 });
 
 workspace.addEventListener('change', event => {
+  if (event.target.matches('#auth-agree-terms')) {
+    const checkbox = event.target;
+    const errorNode = workspace.querySelector('#auth-error');
+    const box = workspace.querySelector('#auth-agreement-box');
+    if (checkbox.checked && !authUiState.hasReadTerms) {
+      checkbox.checked = false;
+      authUiState.registerDraft.agreed = false;
+      box?.classList.add('is-error');
+      if (errorNode) errorNode.textContent = '请先浏览并确认用户服务协议，再完成注册。';
+      openAuthAgreementModal('terms');
+      return;
+    }
+    authUiState.registerDraft.agreed = checkbox.checked;
+    box?.classList.remove('is-error');
+    if (errorNode) errorNode.textContent = '';
+    return;
+  }
   if (event.target.matches('[data-quick-address]')) {
     workspace.querySelector('#quote-error').textContent = '';
     return;
@@ -2171,6 +2341,23 @@ workspace.addEventListener('input', event => {
     const property = kind === 'wallet' && event.target.name === 'walletKind' ? 'status' : 'query';
     Object.assign(filters[kind], { [property]: event.target.value, page: 1 });
     updateListFilters(kind);
+  } else if (event.target.closest('#auth-login-form')) {
+    const errorNode = workspace.querySelector('#auth-error');
+    if (errorNode) errorNode.textContent = '';
+  } else if (event.target.closest('#auth-register-form')) {
+    const form = event.target.closest('#auth-register-form');
+    captureRegisterDraft(form);
+    const errorNode = form.querySelector('#auth-error');
+    if (errorNode) errorNode.textContent = '';
+    if (event.target.matches('[data-password-strength]')) {
+      const strength = evaluatePasswordStrength(event.target.value);
+      const wrap = form.querySelector('.auth-strength');
+      const bar = wrap?.querySelector('.auth-strength-track span');
+      const label = form.querySelector('#auth-strength-label');
+      if (wrap) wrap.dataset.level = strength.level;
+      if (bar) bar.style.width = strength.score ? `${strength.score * 25}%` : '0%';
+      if (label) label.textContent = strength.label;
+    }
   } else if (event.target.closest('#quote-form')) {
     workspace.querySelector('#quote-error').textContent = '';
   } else if (event.target.closest('#custom-quote-form')) {

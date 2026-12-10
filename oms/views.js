@@ -1,5 +1,5 @@
-import { orderListDates } from './order-list.js?v=quote-progress-28';
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-28';
+import { orderListDates } from './order-list.js?v=quote-progress-30';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-30';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
@@ -9,14 +9,17 @@ import {
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket,
   isRecentQuote
-} from './model.js?v=quote-progress-28';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-28';
-import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-28';
+} from './model.js?v=quote-progress-30';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-30';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-30';
+import {
+  AUTH_AGREEMENT_VERSION, DEFAULT_DEMO_ACCOUNT, authAgreements, evaluatePasswordStrength
+} from './auth-demo.js?v=quote-progress-30';
 
-import { e, icon } from './html.js?v=quote-progress-28';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-28';
-import { quoteDemoScenarios } from './quote-flow.js?v=quote-progress-28';
-import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=quote-progress-28';
+import { e, icon } from './html.js?v=quote-progress-30';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-30';
+import { quoteDemoScenarios } from './quote-flow.js?v=quote-progress-30';
+import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=quote-progress-30';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
@@ -2023,7 +2026,7 @@ export function accountView(profile, addresses, keys, activeTab, wallet = {}) {
             ${field({ label: '账单邮箱', name: 'billingEmail', value: profile.billingEmail, type: 'email', required: true, attributes: 'maxlength="100"' })}
             ${selectField('首选单位', 'units', unitNames, profile.units, true)}
           </div></section>
-          <div class="actions end account-actions"><button class="btn" type="button" data-action="demo-logout">退出登录（体验访客视角）</button><button class="btn primary small" type="submit">保存修改</button></div>
+          <div class="actions end account-actions"><button class="btn" type="button" data-action="demo-logout">退出登录（前往模拟登录 / 注册）</button><button class="btn primary small" type="submit">保存修改</button></div>
         </form>`,
     addresses: `<div class="panel-head account-tab-heading"><div><h2>常用地址 <span class="account-count">${addresses.length}</span></h2><p class="note">保存提送货地址与联系人，填单时可直接选用。</p></div><button class="btn primary small" type="button" data-action="new-address">${icon('plus')}添加地址</button></div>
       <div class="account-list-labels account-address-columns" aria-hidden="true"><span>地址名称 / 类型</span><span>地址</span><span>公司 / 联系人</span><span>操作</span></div>
@@ -2198,41 +2201,146 @@ export function guestShareView(snapshot, token) {
   </div>`;
 }
 
-export function authView({ tab = 'login', pendingSnapshot = null, profile = {} } = {}) {
+function passwordField({ label, name, value = '', placeholder = '', required = true, autocomplete = 'current-password', attributes = '' }) {
+  const req = required ? ` ${requiredMark}` : '';
+  return `<label class="field auth-password-field">
+    <span>${label}${req}</span>
+    <span class="auth-password-wrap">
+      <input name="${name}" type="password" value="${e(value)}" placeholder="${e(placeholder)}" autocomplete="${autocomplete}" ${required ? 'required' : ''} ${attributes}>
+      <button type="button" class="auth-eye-btn" data-action="toggle-password" aria-label="显示或隐藏密码" aria-pressed="false">${icon('eye')}</button>
+    </span>
+  </label>`;
+}
+
+export function authAgreementBody(docId = 'terms') {
+  const doc = authAgreements[docId] ?? authAgreements.terms;
+  return `<article class="agreement-article" aria-label="${e(doc.title)}">
+    <header class="agreement-doc-head">
+      <h3>${e(doc.title)}</h3>
+      <p class="note">版本号：${e(doc.version)} · 最近更新：${e(doc.updatedAt)}</p>
+    </header>
+    <p class="agreement-doc-summary">${e(doc.summary)}</p>
+    ${doc.sections.map(section => `<section class="agreement-section">
+      <h4>${e(section.heading)}</h4>
+      <p>${e(section.body)}</p>
+    </section>`).join('')}
+  </article>`;
+}
+
+export function authAgreementDialog({ docId = 'terms', hasRead = false, draftAgree = false } = {}) {
+  const activeDoc = authAgreements[docId] ? docId : 'terms';
+  return `<div class="agreement-dialog stack" data-doc="${activeDoc}">
+    <div class="tab-list agreement-tabs" role="tablist" aria-label="法律协议文本">
+      ${Object.values(authAgreements).map(doc => `<button type="button" role="tab" aria-selected="${doc.id === activeDoc}" data-action="switch-agreement-doc" data-doc="${doc.id}">${e(doc.shortLabel)}</button>`).join('')}
+    </div>
+    <div class="agreement-scroll-body" tabindex="0" role="region" aria-label="协议正文内容">
+      ${authAgreementBody(activeDoc)}
+    </div>
+    <div class="agreement-footer">
+      <div class="agreement-read-meta">
+        <span id="agreement-read-hint" class="note">${hasRead ? '您已阅读完整协议，可直接确认同意。' : '请向下滚动阅读完协议全文后确认同意'}</span>
+        <button type="button" class="link agreement-scroll-btn" data-action="scroll-agreement-bottom" ${hasRead ? 'hidden' : ''}>直接滚动到底部</button>
+      </div>
+      <div class="actions end">
+        <button type="button" class="btn small" data-action="close-dialog">稍后再看</button>
+        <button type="button" class="btn primary small" id="confirm-agreement-btn" data-action="confirm-auth-agreement" ${hasRead || draftAgree ? '' : 'disabled'}>${hasRead ? '已阅读并继续注册' : '我已阅读并同意协议'}</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+export function authView({
+  tab = 'login', pendingSnapshot = null, profile = {}, rememberedEmail = '',
+  hasReadTerms = false, registerDraft = {}, passwordDraft = ''
+} = {}) {
   const masked = pendingSnapshot ? maskShareSnapshot(pendingSnapshot) : null;
   const activeTab = tab === 'register' ? 'register' : 'login';
+  const loginEmail = rememberedEmail || profile.email || DEFAULT_DEMO_ACCOUNT.email;
+  const strength = evaluatePasswordStrength(passwordDraft);
+  const strengthWidth = strength.score ? `${strength.score * 25}%` : '0%';
   return `<div class="auth-page">
-    <h1 class="sr-only" tabindex="-1">${activeTab === 'register' ? '注册账号' : '登录客户门户'}</h1>
-    <section class="panel auth-card" aria-labelledby="auth-card-title">
-      <div class="auth-brand"><span>HYE <strong>Freight</strong></span><small>客户门户认证</small></div>
-      ${masked ? `<div class="auth-share-banner" role="status">
-        ${icon('lock')}
-        <div>
-          <strong>登录后立即解锁完整询价单（${e(masked.maskedQuoteId)}）</strong>
-          <p>${e(masked.originLabel)} → ${e(masked.destinationLabel)}（${e(masked.cargoSummary)}）。完成${activeTab === 'register' ? '注册' : '登录'}后将自动为您生成全新独立询价单，含全部联系人和交接资料。</p>
+    <h1 class="sr-only" tabindex="-1">${activeTab === 'register' ? '注册新账号' : '登录客户门户'}</h1>
+    <div class="auth-shell">
+      <aside class="auth-showcase" aria-label="HYE Freight 平台说明">
+        <div class="auth-showcase-brand">
+          <span class="auth-logo-mark">HYE <strong>Freight</strong></span>
+          <span class="auth-env-pill">演示沙盒</span>
         </div>
-      </div>` : ''}
-      <div class="tab-list auth-tabs" role="tablist" aria-label="登录或注册">
-        <button type="button" role="tab" aria-selected="${activeTab === 'login'}" data-action="switch-auth-tab" data-tab="login">账号登录</button>
-        <button type="button" role="tab" aria-selected="${activeTab === 'register'}" data-action="switch-auth-tab" data-tab="register">注册新账号</button>
-      </div>
-      ${activeTab === 'login' ? `<form id="auth-login-form" class="stack">
-        <h2 id="auth-card-title" class="sr-only">账号登录</h2>
-        ${field({ label: '工作邮箱', name: 'email', type: 'email', value: profile.email || 'shipping@example.com', required: true, placeholder: 'name@company.com' })}
-        ${field({ label: '登录密码', name: 'password', type: 'password', value: 'demo123456', required: true, placeholder: '请输入密码' })}
-        <p class="error" id="auth-error" role="alert"></p>
-        <button type="submit" class="btn primary auth-submit">${masked ? '登录并解锁完整报价单' : '登录工作台'} ${icon('arrow')}</button>
-        <button type="button" class="btn auth-demo-btn" data-action="demo-quick-login">一键使用演示客户账号登录</button>
-      </form>` : `<form id="auth-register-form" class="stack">
-        <h2 id="auth-card-title" class="sr-only">注册新账号</h2>
-        ${field({ label: '公司名称', name: 'company', required: true, placeholder: '例如 Acme Trading LLC', attributes: 'maxlength="100"' })}
-        ${field({ label: '联系人姓名', name: 'contact', required: true, placeholder: '例如 王经理', attributes: 'maxlength="70"' })}
-        ${field({ label: '工作邮箱', name: 'email', type: 'email', required: true, placeholder: 'name@company.com', attributes: 'maxlength="100"' })}
-        ${field({ label: '设置密码', name: 'password', type: 'password', required: true, placeholder: '至少 6 位字符', attributes: 'minlength="6"' })}
-        <p class="error" id="auth-error" role="alert"></p>
-        <button type="submit" class="btn primary auth-submit">${masked ? '完成注册并导入询价单' : '注册并进入工作台'} ${icon('arrow')}</button>
-      </form>`}
-    </section>
+        <h2 class="auth-showcase-title">北美零担与整车数字化货运工作台</h2>
+        <p class="auth-showcase-desc">一站式完成 LTL / FTL 实时比价、模拟装车规划、询价协作分享、电子提单与账单申诉追踪。</p>
+        <ul class="auth-feature-list">
+          <li>${icon('shield-check')}<div><strong>多承运商实时核价与时效参考</strong><span>覆盖商业地址、卸货平台、升降尾板及预约派送等全套附加服务</span></div></li>
+          <li>${icon('share')}<div><strong>独立询价快照安全协作</strong><span>分享给同事或货代时自动隔离表单修改，未登录访客视角自动脱敏隐私</span></div></li>
+          <li>${icon('order')}<div><strong>全周期运单与补收争议闭环</strong><span>随时下载 BOL / POD 单据、申请改单或在工单中上传凭证处理争议</span></div></li>
+        </ul>
+        <div class="auth-demo-box">
+          <strong>内置测试账号</strong>
+          <p>邮箱：<code>${e(DEFAULT_DEMO_ACCOUNT.email)}</code> · 密码：<code>${e(DEFAULT_DEMO_ACCOUNT.password)}</code></p>
+          <p class="note">您也可以切换至「注册新账号」，体验完整注册、协议阅读确认并用新账号登录。</p>
+        </div>
+      </aside>
+      <section class="panel auth-card" aria-labelledby="auth-card-title">
+        <div class="auth-card-head">
+          <div>
+            <h2 id="auth-card-title">${activeTab === 'register' ? '创建企业客户账号' : '欢迎登录 HYE Freight'}</h2>
+            <p class="note">${activeTab === 'register' ? '完成信息填写并阅读同意用户协议后即可进入工作台' : '登录您的企业账号，继续询价、下单或管理在途运单'}</p>
+          </div>
+        </div>
+        ${masked ? `<div class="auth-share-banner" role="status">
+          ${icon('lock')}
+          <div>
+            <strong>登录后立即解锁完整询价单（${e(masked.maskedQuoteId)}）</strong>
+            <p>${e(masked.originLabel)} → ${e(masked.destinationLabel)}（${e(masked.cargoSummary)}）。完成${activeTab === 'register' ? '注册' : '登录'}后将自动为您生成全新独立询价单，含全部联系人和交接资料。</p>
+          </div>
+        </div>` : ''}
+        <div class="tab-list auth-tabs" role="tablist" aria-label="登录或注册">
+          <button type="button" role="tab" aria-selected="${activeTab === 'login'}" data-action="switch-auth-tab" data-tab="login">账号登录</button>
+          <button type="button" role="tab" aria-selected="${activeTab === 'register'}" data-action="switch-auth-tab" data-tab="register">注册新账号</button>
+        </div>
+        ${activeTab === 'login' ? `<form id="auth-login-form" class="stack" novalidate>
+          ${field({ label: '工作邮箱', name: 'email', type: 'email', value: loginEmail, required: true, placeholder: 'name@company.com', attributes: 'autocomplete="email"' })}
+          ${passwordField({ label: '登录密码', name: 'password', value: loginEmail === DEFAULT_DEMO_ACCOUNT.email ? DEFAULT_DEMO_ACCOUNT.password : '', placeholder: '请输入密码', autocomplete: 'current-password' })}
+          <div class="auth-login-opts">
+            <label class="auth-remember"><input type="checkbox" name="remember" checked>记住登录邮箱</label>
+            <button type="button" class="link auth-forgot-link" data-action="auth-forgot-password">忘记密码？</button>
+          </div>
+          <p class="error" id="auth-error" role="alert"></p>
+          <button type="submit" class="btn primary auth-submit">${masked ? '登录并解锁完整报价单' : '登录工作台'} ${icon('arrow')}</button>
+          <button type="button" class="btn auth-demo-btn" data-action="demo-quick-login">一键使用演示客户账号登录</button>
+          <p class="auth-switch-foot note">还没有客户账号？<button type="button" class="link" data-action="switch-auth-tab" data-tab="register">立即注册新账号</button></p>
+        </form>` : `<form id="auth-register-form" class="stack" novalidate>
+          <div class="auth-form-grid">
+            ${field({ label: '公司名称', name: 'company', value: registerDraft.company ?? '', required: true, placeholder: '例如 Acme Trading LLC', attributes: 'maxlength="100" autocomplete="organization"' })}
+            ${field({ label: '联系人姓名', name: 'contact', value: registerDraft.contact ?? '', required: true, placeholder: '例如 王经理', attributes: 'maxlength="70" autocomplete="name"' })}
+            ${field({ label: '工作邮箱', name: 'email', type: 'email', value: registerDraft.email ?? '', required: true, placeholder: 'name@company.com', attributes: 'maxlength="100" autocomplete="email"' })}
+            ${field({ label: '联系电话（选填）', name: 'phone', type: 'tel', value: registerDraft.phone ?? '', required: false, placeholder: '例如 +1 213 555 0199', attributes: 'maxlength="40" autocomplete="tel"' })}
+          </div>
+          ${passwordField({ label: '设置登录密码', name: 'password', value: passwordDraft, placeholder: '至少 6 位字符（建议含字母与数字）', autocomplete: 'new-password', attributes: 'minlength="6" data-password-strength' })}
+          <div class="auth-strength" data-level="${strength.level}" aria-live="polite">
+            <div class="auth-strength-track"><span style="width:${strengthWidth}"></span></div>
+            <small id="auth-strength-label">${e(strength.label)}</small>
+          </div>
+          ${passwordField({ label: '确认登录密码', name: 'confirmPassword', value: registerDraft.confirmPassword ?? '', placeholder: '请再次输入登录密码', autocomplete: 'new-password', attributes: 'minlength="6"' })}
+          <div class="auth-agreement-box${hasReadTerms ? ' is-read' : ''}" id="auth-agreement-box">
+            <div class="auth-agreement-top">
+              <strong>协议阅读与合规确认</strong>
+              <span class="auth-agreement-badge${hasReadTerms ? ' is-read' : ''}" id="auth-agreement-status">${hasReadTerms ? `已阅读 ${e(AUTH_AGREEMENT_VERSION)}` : '需先阅读协议'}</span>
+            </div>
+            <label class="auth-agreement-check">
+              <input type="checkbox" name="agreeTerms" id="auth-agree-terms" ${registerDraft.agreed ? 'checked' : ''}>
+              <span>我已完整阅读并同意 <button type="button" class="link auth-doc-link" data-action="open-auth-agreement" data-doc="terms">《用户服务协议》</button> 与 <button type="button" class="link auth-doc-link" data-action="open-auth-agreement" data-doc="privacy">《隐私与货运数据保护政策》</button></span>
+            </label>
+            <div class="auth-agreement-foot">
+              <span class="note">为保障托运申报与隐私脱敏规则清晰，首次勾选需打开协议全文阅读并确认。</span>
+              <button type="button" class="btn small auth-read-btn" data-action="open-auth-agreement" data-doc="terms">${hasReadTerms ? '重温协议内容' : '阅读协议全文'}</button>
+            </div>
+          </div>
+          <p class="error" id="auth-error" role="alert"></p>
+          <button type="submit" class="btn primary auth-submit">${masked ? '完成注册并导入询价单' : '完成注册并进入工作台'} ${icon('arrow')}</button>
+          <p class="auth-switch-foot note">已有企业账号？<button type="button" class="link" data-action="switch-auth-tab" data-tab="login">直接登录</button></p>
+        </form>`}
+      </section>
+    </div>
   </div>`;
 }
 

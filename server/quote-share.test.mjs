@@ -6,6 +6,10 @@ import {
 } from '../oms/quote-share.js';
 import { currentState, dateInZone, exampleShipment, forkSharedQuote, isRecentQuote, saveQuote, chooseRate, toggleQuoteStar, updateQuote } from '../oms/model.js';
 import { dismissPortalNotice, noticesForRoute, readDismissedNotices } from '../oms/portal-notices.js';
+import {
+  AUTH_AGREEMENT_VERSION, DEFAULT_DEMO_ACCOUNT, authenticateDemoAccount,
+  evaluatePasswordStrength, readRememberedEmail, registerDemoAccount
+} from '../oms/auth-demo.js';
 
 function memoryStorage() {
   const map = new Map();
@@ -190,4 +194,75 @@ test('portal notices follow Scheme B placement and persist dismissals cleanly', 
   dismissPortalNotice('weather-midwest-snow', storage);
   assert.deepEqual(noticesForRoute('dashboard', readDismissedNotices(storage)).map(n => n.kind), ['holiday', 'campaign']);
   assert.deepEqual(noticesForRoute('rates', readDismissedNotices(storage)).map(n => n.kind), ['holiday']);
+});
+
+test('simulated auth enforces reading and accepting user agreements on registration and verifies credentials', async () => {
+  globalThis.document = { addEventListener() {} };
+  const { authAgreementDialog, authView } = await import('../oms/views.js').finally(() => { delete globalThis.document; });
+  const storage = memoryStorage();
+
+  // Password strength levels
+  assert.equal(evaluatePasswordStrength('123').level, 'weak');
+  assert.equal(evaluatePasswordStrength('abc123').level, 'fair');
+  assert.equal(evaluatePasswordStrength('Freight@2026!').level, 'strong');
+
+  // Built-in demo login fails on wrong password or unknown user, succeeds on matching demo account
+  const wrongPw = authenticateDemoAccount({ email: DEFAULT_DEMO_ACCOUNT.email, password: 'wrong' }, storage);
+  assert.equal(wrongPw.ok, false);
+  assert.equal(wrongPw.field, 'password');
+
+  const unknownUser = authenticateDemoAccount({ email: 'nobody@company.com', password: 'demo123456' }, storage);
+  assert.equal(unknownUser.ok, false);
+  assert.equal(unknownUser.field, 'email');
+
+  const demoOk = authenticateDemoAccount({ email: DEFAULT_DEMO_ACCOUNT.email, password: DEFAULT_DEMO_ACCOUNT.password }, storage);
+  assert.equal(demoOk.ok, true);
+  assert.equal(readRememberedEmail(storage), DEFAULT_DEMO_ACCOUNT.email);
+
+  // Registration blocks when user has not read or checked agreements
+  const basePayload = {
+    company: 'Pacific Test Logistics',
+    contact: '张明',
+    phone: '+1 310 555 0144',
+    email: 'ming@pacifictest.com',
+    password: 'Secret#2026',
+    confirmPassword: 'Secret#2026'
+  };
+  const unread = registerDemoAccount({ ...basePayload, hasReadTerms: false, agreed: false }, storage);
+  assert.equal(unread.ok, false);
+  assert.equal(unread.field, 'agreement');
+  assert.equal(unread.needsRead, true);
+
+  const unchecked = registerDemoAccount({ ...basePayload, hasReadTerms: true, agreed: false }, storage);
+  assert.equal(unchecked.ok, false);
+  assert.equal(unchecked.field, 'agreement');
+  assert.ok(!unchecked.needsRead);
+
+  const mismatch = registerDemoAccount({ ...basePayload, confirmPassword: 'other', hasReadTerms: true, agreed: true }, storage);
+  assert.equal(mismatch.ok, false);
+  assert.equal(mismatch.field, 'confirmPassword');
+
+  const registered = registerDemoAccount({ ...basePayload, hasReadTerms: true, agreed: true }, storage);
+  assert.equal(registered.ok, true);
+  assert.equal(registered.account.agreedVersion, AUTH_AGREEMENT_VERSION);
+
+  // Duplicate email rejected
+  const duplicate = registerDemoAccount({ ...basePayload, hasReadTerms: true, agreed: true }, storage);
+  assert.equal(duplicate.ok, false);
+  assert.equal(duplicate.field, 'email');
+
+  // Newly registered user can authenticate with their own password
+  const relogin = authenticateDemoAccount({ email: 'MING@pacifictest.com', password: 'Secret#2026' }, storage);
+  assert.equal(relogin.ok, true);
+  assert.equal(relogin.account.company, 'Pacific Test Logistics');
+
+  // Rendered views expose agreement controls cleanly
+  const regHtml = authView({ tab: 'register', hasReadTerms: false });
+  assert.ok(regHtml.includes('id="auth-agree-terms"'));
+  assert.ok(regHtml.includes('《用户服务协议》'));
+  assert.ok(regHtml.includes('需先阅读协议'));
+
+  const modalUnreadHtml = authAgreementDialog({ docId: 'terms', hasRead: false });
+  assert.ok(modalUnreadHtml.includes('id="confirm-agreement-btn"'));
+  assert.ok(modalUnreadHtml.includes('disabled'));
 });
