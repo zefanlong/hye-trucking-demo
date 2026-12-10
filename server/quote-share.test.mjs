@@ -127,7 +127,8 @@ test('guestShareView strips PII from rendered HTML and exposes login/register CT
   for (const sensitive of ['777 Classified St', '999 Private Ave', 'Hidden Corp LLC', 'Secret Contact Person', 'hidden@secret.example', '9876', 'PU-CONFIDENTIAL-88', 'Masked Consignee Co', 'consignee@secret.example', 'DEL-CONFIDENTIAL-99', full.id]) {
     assert.equal(html.includes(sensitive), false, `Guest HTML leaked sensitive string: ${sensitive}`);
   }
-  assert.ok(html.includes('登录后查看完整报价并下单'));
+  assert.ok(html.includes('登录并接手询价单'));
+  assert.ok(html.includes('注册新账号并自动导入'));
   assert.ok(html.includes(created.shareCode));
 
   const header = workflowHeader('details', full, false, 'ltl');

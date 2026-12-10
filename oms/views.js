@@ -1,5 +1,5 @@
-import { orderListDates } from './order-list.js?v=quote-progress-30';
-import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-30';
+import { orderListDates } from './order-list.js?v=quote-progress-31';
+import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-31';
 import {
   serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
@@ -9,17 +9,17 @@ import {
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket,
   isRecentQuote
-} from './model.js?v=quote-progress-30';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-30';
-import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-30';
+} from './model.js?v=quote-progress-31';
+import { customRequestChanges } from './custom-changes.js?v=quote-progress-31';
+import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-31';
 import {
   AUTH_AGREEMENT_VERSION, DEFAULT_DEMO_ACCOUNT, authAgreements, evaluatePasswordStrength
-} from './auth-demo.js?v=quote-progress-30';
+} from './auth-demo.js?v=quote-progress-31';
 
-import { e, icon } from './html.js?v=quote-progress-30';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-30';
-import { quoteDemoScenarios } from './quote-flow.js?v=quote-progress-30';
-import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=quote-progress-30';
+import { e, icon } from './html.js?v=quote-progress-31';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-31';
+import { quoteDemoScenarios } from './quote-flow.js?v=quote-progress-31';
+import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=quote-progress-31';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
@@ -2122,81 +2122,141 @@ export function receiveShareDialog(snapshot) {
   </div>`;
 }
 
+const guestFeaturedCarriers = [
+  ['FXFE.png', 'FedEx Freight'], ['XPOL.png', 'XPO'], ['ODFL.png', 'Old Dominion'],
+  ['ABFS.png', 'ABF Freight'], ['EXLA.png', 'Estes'], ['SAIA.png', 'Saia']
+];
+
+function guestCarrierLogosHtml() {
+  return `<div class="guest-carrier-strip">${guestFeaturedCarriers.map(([file, name]) => `<span class="guest-carrier-chip"><img src="../assets/carriers/${file}" alt="${e(name)}"></span>`).join('')}</div>`;
+}
+
 export function guestShareView(snapshot, token) {
   const masked = maskShareSnapshot(snapshot);
   const serviceTags = side => masked.services[side].length
-    ? masked.services[side].map(label => `<span class="guest-tag">${e(label)}</span>`).join('')
-    : '<span class="note">无额外附加服务</span>';
+    ? masked.services[side].map(label => `<span class="guest-glass-tag">${e(label)}</span>`).join('')
+    : '';
+  const thirdSpecLabel = masked.equipment ? '车型要求' : '占地参考';
+  const thirdSpecValue = masked.equipment || masked.linearFeetText || `${masked.cargoLineCount} 行明细`;
+  const routeBadge = `${masked.modeLabel.split(' ')[0]}${masked.linearFeetText ? ' · ' + masked.linearFeetText : ''} →`;
   return `<div class="guest-share-page">
     <h1 class="sr-only" tabindex="-1">HYE Freight 询价分享预览</h1>
-    <section class="guest-share-hero" aria-labelledby="guest-hero-title">
-      <div class="guest-share-hero-copy">
-        <span class="guest-badge">${icon('lock')}未登录访客预览 · 关键隐私已脱敏</span>
-        <h2 id="guest-hero-title">您收到一份 HYE Freight 零担询价分享</h2>
-        <p>${e(masked.maskedNotice)}</p>
-        ${masked.shareCode ? `<div class="guest-code-bar"><span>已在电脑端登录？分享码</span><code>${e(masked.shareCode)}</code><button type="button" class="btn small guest-code-copy" data-action="copy-guest-share-code" data-code="${e(masked.shareCode)}">复制分享码</button></div>` : ''}
-      </div>
-      <div class="guest-share-hero-cta">
-        <button type="button" class="btn primary guest-cta-primary" data-action="guest-login-cta" data-token="${e(token)}" data-auth-tab="login">登录后查看完整报价并下单 ${icon('arrow')}</button>
-        <button type="button" class="btn guest-cta-secondary" data-action="guest-login-cta" data-token="${e(token)}" data-auth-tab="register">注册新账号并自动导入</button>
-        <span class="guest-cta-tip">登录后将为您生成独立新询价编号，互不影响</span>
-      </div>
-    </section>
-
-    <div class="guest-share-grid">
-      <section class="panel panel-inset guest-share-card" aria-labelledby="guest-route-heading">
-        <div class="panel-head"><h2 id="guest-route-heading" class="panel-title">行程与货物梗概（脱敏）</h2><span class="status">${e(masked.modeLabel)}</span></div>
-        <div class="guest-route-pair">
-          <div class="guest-stop-box">
-            <span class="guest-stop-kicker">A 提货地区</span>
-            <strong>${e(masked.originLabel)}</strong>
-            <small class="note">${e(masked.originAddressType)}</small>
-            <div class="guest-tags">${serviceTags('origin')}</div>
+    <div class="share-3a-split">
+      <aside class="share-3a-left" aria-label="脱敏询价路线与货量">
+        <img class="split-panel-bg" src="../assets/dashboard/western-freight.jpg" width="1280" height="853" alt="">
+        <div class="split-panel-scrim"></div>
+        <div class="split-top-row">
+          <div class="split-brand-row">
+            <span class="split-brand-word">HYE <strong>Freight</strong></span>
+            <span class="glass-pill">询价分享预览（未登录）</span>
           </div>
-          <div class="guest-stop-box">
-            <span class="guest-stop-kicker">B 送货地区</span>
-            <strong>${e(masked.destinationLabel)}</strong>
-            <small class="note">${e(masked.destinationAddressType)}</small>
-            <div class="guest-tags">${serviceTags('destination')}</div>
+          <a class="glass-pill" href="../">返回官网 ↗</a>
+        </div>
+
+        <section class="share-glass-panel" aria-labelledby="guest-route-heading">
+          <div class="share-glass-head">
+            <span class="split-kicker">${icon('lock')}脱敏询价快照 · ${e(masked.maskedQuoteId)}</span>
+            <span class="share-mode-text">${e(masked.modeLabel)}</span>
+          </div>
+          <h2 id="guest-route-heading" class="sr-only">行程与货物梗概（脱敏）</h2>
+          <div class="share-3a-route">
+            <div class="share-3a-stop">
+              <small>A 提货地区</small>
+              <strong>${e(masked.originLabel)}</strong>
+              <span>${e(masked.originAddressType)}</span>
+              ${serviceTags('origin') ? `<div class="share-stop-tags">${serviceTags('origin')}</div>` : ''}
+            </div>
+            <span class="share-3a-arrow">${e(routeBadge)}</span>
+            <div class="share-3a-stop is-end">
+              <small>B 送货地区</small>
+              <strong>${e(masked.destinationLabel)}</strong>
+              <span>${e(masked.destinationAddressType)}</span>
+              ${serviceTags('destination') ? `<div class="share-stop-tags is-end">${serviceTags('destination')}</div>` : ''}
+            </div>
+          </div>
+
+          <div class="share-3a-specs">
+            <div><span>预计提货</span><strong>${e(masked.pickupDate)}</strong></div>
+            <div><span>货物规模</span><strong>${e(masked.cargoSummary)}</strong></div>
+            <div><span>${thirdSpecLabel}</span><strong>${e(thirdSpecValue)}</strong></div>
+          </div>
+
+          <div class="share-3a-mask">
+            <div class="share-3a-mask-title">
+              <span>${icon('lock')}以下敏感信息当前已隐藏</span>
+              <span>登录后自动解锁</span>
+            </div>
+            <div class="glass-chips">
+              <span class="glass-chip">收发货公司名称</span>
+              <span class="glass-chip">完整街道门牌号</span>
+              <span class="glass-chip">现场联系人 / 电话 / 邮箱</span>
+              <span class="glass-chip">PU# / DEL# 参考单号与备注</span>
+            </div>
+          </div>
+
+          ${masked.shareCode ? `<div class="share-code-inline">
+            <span>已在电脑端登录？复制分享码直接导入：<code>${e(masked.shareCode)}</code></span>
+            <button type="button" class="glass-pill guest-code-copy" data-action="copy-guest-share-code" data-code="${e(masked.shareCode)}">复制</button>
+          </div>` : ''}
+        </section>
+
+        <div class="split-foot-row">
+          <span class="split-foot-label">支持多承运商实时核价网络</span>
+          ${guestCarrierLogosHtml()}
+        </div>
+      </aside>
+
+      <div class="share-3a-right">
+        <div class="share-3a-right-top">
+          <span class="split-env-pill"><i></i>访客预览模式 · 仅展示参考方案</span>
+          <div class="share-top-actions">
+            <button type="button" class="btn small" data-action="guest-login-cta" data-token="${e(token)}" data-auth-tab="register">注册账号</button>
+            <button type="button" class="btn small primary" data-action="guest-login-cta" data-token="${e(token)}" data-auth-tab="login">登录解锁完整询价</button>
           </div>
         </div>
-        <dl class="detail-list guest-overview-list">
-          <div><dt>参考单号</dt><dd>${e(masked.maskedQuoteId)}</dd></div>
-          <div><dt>预计提货日期</dt><dd>${e(masked.pickupDate)}（当地）</dd></div>
-          <div><dt>货物概要</dt><dd>${e(masked.cargoSummary)}（${masked.cargoLineCount} 行明细）</dd></div>
-          ${masked.equipment ? `<div><dt>车型要求</dt><dd>${e(masked.equipment)}</dd></div>` : ''}
-        </dl>
-        <div class="guest-masked-box">
-          ${icon('lock')}
-          <div>
-            <strong>以下敏感信息当前已隐藏</strong>
-            <p class="note">收发货公司名称、完整街道门牌、现场联系人姓名、电话、邮箱、交接备注及 PU#/DEL# 参考单号仅在登录后解锁展示。</p>
-          </div>
-        </div>
-      </section>
 
-      <section class="panel panel-inset guest-share-rates" aria-labelledby="guest-rates-heading">
-        <div class="panel-head"><h2 id="guest-rates-heading" class="panel-title">参考报价方案</h2><span class="note">USD</span></div>
-        <div class="guest-rate-list">
-          ${masked.previewRates.map(rate => `<article class="guest-rate-item${rate.selected ? ' is-selected' : ''}">
-            <div class="guest-rate-carrier">
-              ${rate.logo ? `<img src="../assets/carriers/${e(rate.logo)}" alt=""${rate.logo === 'WARP.svg' ? ' class="carrier-logo-dark"' : ''}>` : ''}
-              <div>
-                <strong>${e(rate.carrierName)}${rate.selected ? ' <span class="status paid">当前推荐/已选</span>' : ''}</strong>
-                <small class="note">${e(rate.serviceName)} · 预计 ${e(rate.days)}${rate.expired ? ' · 参考报价已过期' : ''}</small>
+        <section class="share-3a-body" aria-labelledby="guest-rates-heading">
+          <div class="share-rates-intro">
+            <div class="share-rates-title-row">
+              <h2 id="guest-rates-heading">承运商参考报价方案</h2>
+              <span class="note">共 ${masked.totalRatesCount} 档实时报价 · 预览前 ${masked.previewRates.length} 档（USD）</span>
+            </div>
+            <p class="note">已同步货物明细与附加服务，以下为未登录状态下的含附加费参考价格：</p>
+          </div>
+
+          <div class="guest-rate-list">
+            ${masked.previewRates.map(rate => `<article class="share-3a-rate-row${rate.selected ? ' is-selected' : ''}">
+              <div class="guest-rate-carrier">
+                ${rate.logo ? `<img src="../assets/carriers/${e(rate.logo)}" alt=""${rate.logo === 'WARP.svg' ? ' class="carrier-logo-dark"' : ''}>` : ''}
+                <div>
+                  <strong>${e(rate.carrierName)}${rate.selected ? ' <span class="rate-pick-badge">当前已选推荐</span>' : rate.cheapest ? ' <span class="rate-best-badge">当前最低价</span>' : ''}</strong>
+                  <small class="note">${e(rate.serviceName)} · 预计 ${e(rate.days)}${rate.expired ? ' · 参考报价已过期' : ''}</small>
+                </div>
               </div>
+              <div class="share-rate-price">
+                <strong>${money(rate.total)}</strong>
+                <span>${rate.selected ? '含附加费预估' : '参考方案'}</span>
+              </div>
+            </article>`).join('') || '<p class="empty">暂无报价方案，登录后可立即重新计算实时报价。</p>'}
+          </div>
+
+          <div class="share-3a-cta-box">
+            <div>
+              <h3>认领此询价并生成您的专属副本</h3>
+              <p>登录或注册后将完整保留上述路线、货物与已填联系人表单，自动分配新编号，修改与下单均不会影响原分享人。</p>
             </div>
-            <div class="guest-rate-price">
-              <strong>${money(rate.total)}</strong>
-              <button type="button" class="btn small primary" data-action="guest-login-cta" data-token="${e(token)}" data-auth-tab="login">登录后下单</button>
+            <div class="share-3a-cta-actions">
+              <button type="button" class="btn primary guest-cta-primary guest-footer-cta" data-action="guest-login-cta" data-token="${e(token)}" data-auth-tab="login">登录并接手询价单 ${icon('arrow')}</button>
+              <span class="note">新客户？<button type="button" class="link" data-action="guest-login-cta" data-token="${e(token)}" data-auth-tab="register">注册新账号并自动导入</button></span>
             </div>
-          </article>`).join('') || '<p class="empty">暂无报价方案，登录后可立即重新计算实时报价。</p>'}
-        </div>
-        <div class="guest-rates-footer">
-          <p class="note">完成登录或注册后，系统将保留上述全部路线、货物与已填联系人表单，并生成您的专属新询价编号。</p>
-          <button type="button" class="btn primary guest-footer-cta" data-action="guest-login-cta" data-token="${e(token)}" data-auth-tab="login">立即登录并进入下单 ${icon('arrow')}</button>
-        </div>
-      </section>
+          </div>
+        </section>
+
+        <footer class="split-main-foot share-right-foot">
+          <span>© 2026 HYE Freight Portal</span>
+          <span>同源访客安全架构 · 认领即隔离原单</span>
+        </footer>
+      </div>
     </div>
   </div>`;
 }
@@ -2250,7 +2310,7 @@ export function authAgreementDialog({ docId = 'terms', hasRead = false, draftAgr
 }
 
 export function authView({
-  tab = 'login', pendingSnapshot = null, profile = {}, rememberedEmail = '',
+  tab = 'login', pendingSnapshot = null, pendingToken = '', profile = {}, rememberedEmail = '',
   hasReadTerms = false, registerDraft = {}, passwordDraft = ''
 } = {}) {
   const masked = pendingSnapshot ? maskShareSnapshot(pendingSnapshot) : null;
@@ -2260,85 +2320,104 @@ export function authView({
   const strengthWidth = strength.score ? `${strength.score * 25}%` : '0%';
   return `<div class="auth-page">
     <h1 class="sr-only" tabindex="-1">${activeTab === 'register' ? '注册新账号' : '登录客户门户'}</h1>
-    <div class="auth-shell">
-      <aside class="auth-showcase" aria-label="HYE Freight 平台说明">
-        <div class="auth-showcase-brand">
-          <span class="auth-logo-mark">HYE <strong>Freight</strong></span>
-          <span class="auth-env-pill">演示沙盒</span>
+    <div class="scheme-a-split">
+      <aside class="scheme-a-visual" aria-label="HYE Freight 平台说明">
+        <img class="split-panel-bg" src="../assets/dashboard/western-freight.jpg" width="1280" height="853" alt="">
+        <div class="split-panel-scrim"></div>
+        <div class="split-top-row">
+          <span class="split-brand-word">HYE <strong>Freight</strong></span>
+          <div class="split-top-links">
+            ${masked && pendingToken ? `<button type="button" class="glass-pill" data-action="back-to-guest-share" data-token="${e(pendingToken)}">← 返回报价预览</button>` : ''}
+            <a class="glass-pill" href="../">返回官网 ↗</a>
+          </div>
         </div>
-        <h2 class="auth-showcase-title">北美零担与整车数字化货运工作台</h2>
-        <p class="auth-showcase-desc">一站式完成 LTL / FTL 实时比价、模拟装车规划、询价协作分享、电子提单与账单申诉追踪。</p>
-        <ul class="auth-feature-list">
-          <li>${icon('shield-check')}<div><strong>多承运商实时核价与时效参考</strong><span>覆盖商业地址、卸货平台、升降尾板及预约派送等全套附加服务</span></div></li>
-          <li>${icon('share')}<div><strong>独立询价快照安全协作</strong><span>分享给同事或货代时自动隔离表单修改，未登录访客视角自动脱敏隐私</span></div></li>
-          <li>${icon('order')}<div><strong>全周期运单与补收争议闭环</strong><span>随时下载 BOL / POD 单据、申请改单或在工单中上传凭证处理争议</span></div></li>
-        </ul>
-        <div class="auth-demo-box">
-          <strong>内置测试账号</strong>
-          <p>邮箱：<code>${e(DEFAULT_DEMO_ACCOUNT.email)}</code> · 密码：<code>${e(DEFAULT_DEMO_ACCOUNT.password)}</code></p>
-          <p class="note">您也可以切换至「注册新账号」，体验完整注册、协议阅读确认并用新账号登录。</p>
+        <div class="scheme-a-hero">
+          <span class="split-kicker">北美数字化卡派工作台</span>
+          <h2 class="scheme-a-hero-title">一次查价对比 25+ 承运商，透明追踪每票托运</h2>
+          <p class="scheme-a-hero-desc">整合 LTL 零担、FTL 整车与定制多点专线，提供实时核价、装车空间模拟、安全分享协作与电子 BOL / POD 一键归档。</p>
+          <div class="scheme-a-metrics">
+            <div><strong>48 州</strong><span>覆盖北美干线网络</span></div>
+            <div><strong>25+</strong><span>直连认证卡派承运商</span></div>
+            <div><strong>隐私脱敏</strong><span>访客分享隔离原单修改</span></div>
+          </div>
+        </div>
+        <div class="split-foot-row">
+          <span class="split-foot-label">直连与合作承运商网络</span>
+          ${guestCarrierLogosHtml()}
         </div>
       </aside>
-      <section class="panel auth-card" aria-labelledby="auth-card-title">
-        <div class="auth-card-head">
-          <div>
-            <h2 id="auth-card-title">${activeTab === 'register' ? '创建企业客户账号' : '欢迎登录 HYE Freight'}</h2>
-            <p class="note">${activeTab === 'register' ? '完成信息填写并阅读同意用户协议后即可进入工作台' : '登录您的企业账号，继续询价、下单或管理在途运单'}</p>
-          </div>
+
+      <section class="scheme-a-main" aria-labelledby="auth-card-title">
+        <div class="scheme-a-main-top">
+          <span class="split-env-pill"><i></i>演示沙盒环境</span>
+          <span class="note">测试账号：${e(DEFAULT_DEMO_ACCOUNT.email)} / ${e(DEFAULT_DEMO_ACCOUNT.password)}</span>
         </div>
-        ${masked ? `<div class="auth-share-banner" role="status">
-          ${icon('lock')}
-          <div>
-            <strong>登录后立即解锁完整询价单（${e(masked.maskedQuoteId)}）</strong>
-            <p>${e(masked.originLabel)} → ${e(masked.destinationLabel)}（${e(masked.cargoSummary)}）。完成${activeTab === 'register' ? '注册' : '登录'}后将自动为您生成全新独立询价单，含全部联系人和交接资料。</p>
+
+        <div class="scheme-a-form-box${activeTab === 'register' ? ' is-register' : ''}">
+          <div class="scheme-a-head">
+            <h2 id="auth-card-title">${masked ? (activeTab === 'register' ? '注册并认领分享询价' : '登录并认领分享询价') : (activeTab === 'register' ? '创建企业客户账号' : '欢迎回到 HYE Freight')}</h2>
+            <p class="note">${masked ? '完成认证后自动生成您的独立询价单并解锁完整联系人资料' : (activeTab === 'register' ? '完善企业信息并阅读同意用户协议后即可进入工作台' : '登录企业账号，管理 LTL / FTL 询价与在途运单')}</p>
           </div>
-        </div>` : ''}
-        <div class="tab-list auth-tabs" role="tablist" aria-label="登录或注册">
-          <button type="button" role="tab" aria-selected="${activeTab === 'login'}" data-action="switch-auth-tab" data-tab="login">账号登录</button>
-          <button type="button" role="tab" aria-selected="${activeTab === 'register'}" data-action="switch-auth-tab" data-tab="register">注册新账号</button>
+          ${masked ? `<div class="auth-share-banner" role="status">
+            ${icon('lock')}
+            <div>
+              <strong>登录后立即解锁分享询价（${e(masked.maskedQuoteId)}）</strong>
+              <p>${e(masked.originLabel)} → ${e(masked.destinationLabel)}（${e(masked.cargoSummary)}）</p>
+            </div>
+          </div>` : ''}
+          <div class="pill-tabs auth-tabs" role="tablist" aria-label="登录或注册">
+            <button type="button" role="tab" aria-selected="${activeTab === 'login'}" data-action="switch-auth-tab" data-tab="login">账号登录</button>
+            <button type="button" role="tab" aria-selected="${activeTab === 'register'}" data-action="switch-auth-tab" data-tab="register">注册新账号</button>
+          </div>
+          ${activeTab === 'login' ? `<form id="auth-login-form" class="stack" novalidate>
+            ${field({ label: '工作邮箱', name: 'email', type: 'email', value: loginEmail, required: true, placeholder: 'name@company.com', attributes: 'autocomplete="email"' })}
+            ${passwordField({ label: '登录密码', name: 'password', value: loginEmail === DEFAULT_DEMO_ACCOUNT.email ? DEFAULT_DEMO_ACCOUNT.password : '', placeholder: '请输入密码', autocomplete: 'current-password' })}
+            <div class="auth-login-opts">
+              <label class="auth-remember"><input type="checkbox" name="remember" checked>记住登录邮箱</label>
+              <button type="button" class="link auth-forgot-link" data-action="auth-forgot-password">忘记密码？</button>
+            </div>
+            <p class="error" id="auth-error" role="alert"></p>
+            <button type="submit" class="btn primary auth-submit">${masked ? '登录并解锁完整报价单' : '登录工作台'} ${icon('arrow')}</button>
+            <div class="auth-divider">或快捷体验</div>
+            <button type="button" class="btn auth-demo-btn" data-action="demo-quick-login">一键使用演示客户账号登录</button>
+            <p class="auth-switch-foot note">还没有企业账号？<button type="button" class="link" data-action="switch-auth-tab" data-tab="register">立即注册并阅读协议</button></p>
+          </form>` : `<form id="auth-register-form" class="stack" novalidate>
+            <div class="auth-form-grid">
+              ${field({ label: '公司名称', name: 'company', value: registerDraft.company ?? '', required: true, placeholder: '例如 Acme Trading LLC', attributes: 'maxlength="100" autocomplete="organization"' })}
+              ${field({ label: '联系人姓名', name: 'contact', value: registerDraft.contact ?? '', required: true, placeholder: '例如 王经理', attributes: 'maxlength="70" autocomplete="name"' })}
+              ${field({ label: '工作邮箱', name: 'email', type: 'email', value: registerDraft.email ?? '', required: true, placeholder: 'name@company.com', attributes: 'maxlength="100" autocomplete="email"' })}
+              ${field({ label: '联系电话（选填）', name: 'phone', type: 'tel', value: registerDraft.phone ?? '', required: false, placeholder: '例如 +1 213 555 0199', attributes: 'maxlength="40" autocomplete="tel"' })}
+              ${passwordField({ label: '设置密码', name: 'password', value: passwordDraft, placeholder: '至少 6 位字符', autocomplete: 'new-password', attributes: 'minlength="6" data-password-strength' })}
+              ${passwordField({ label: '确认密码', name: 'confirmPassword', value: registerDraft.confirmPassword ?? '', placeholder: '再次输入密码', autocomplete: 'new-password', attributes: 'minlength="6"' })}
+            </div>
+            <div class="auth-strength" data-level="${strength.level}" aria-live="polite">
+              <div class="auth-strength-track"><span style="width:${strengthWidth}"></span></div>
+              <small id="auth-strength-label">${e(strength.label)}</small>
+            </div>
+            <div class="auth-agreement-box${hasReadTerms ? ' is-read' : ''}" id="auth-agreement-box">
+              <div class="auth-agreement-top">
+                <strong>协议阅读与合规确认</strong>
+                <span class="auth-agreement-badge${hasReadTerms ? ' is-read' : ''}" id="auth-agreement-status">${hasReadTerms ? `已阅读 ${e(AUTH_AGREEMENT_VERSION)}` : '需先阅读协议'}</span>
+              </div>
+              <label class="auth-agreement-check">
+                <input type="checkbox" name="agreeTerms" id="auth-agree-terms" ${registerDraft.agreed ? 'checked' : ''}>
+                <span>我已完整阅读并同意 <button type="button" class="link auth-doc-link" data-action="open-auth-agreement" data-doc="terms">《用户服务协议》</button> 与 <button type="button" class="link auth-doc-link" data-action="open-auth-agreement" data-doc="privacy">《隐私与货运数据保护政策》</button></span>
+              </label>
+              <div class="auth-agreement-foot">
+                <span class="note">首次勾选需先打开并滚动确认协议条款</span>
+                <button type="button" class="btn small auth-read-btn" data-action="open-auth-agreement" data-doc="terms">${hasReadTerms ? '重温协议内容' : '阅读协议全文'}</button>
+              </div>
+            </div>
+            <p class="error" id="auth-error" role="alert"></p>
+            <button type="submit" class="btn primary auth-submit">${masked ? '完成注册并解锁询价' : '完成注册并进入工作台'} ${icon('arrow')}</button>
+            <p class="auth-switch-foot note">已有企业账号？<button type="button" class="link" data-action="switch-auth-tab" data-tab="login">返回登录</button></p>
+          </form>`}
         </div>
-        ${activeTab === 'login' ? `<form id="auth-login-form" class="stack" novalidate>
-          ${field({ label: '工作邮箱', name: 'email', type: 'email', value: loginEmail, required: true, placeholder: 'name@company.com', attributes: 'autocomplete="email"' })}
-          ${passwordField({ label: '登录密码', name: 'password', value: loginEmail === DEFAULT_DEMO_ACCOUNT.email ? DEFAULT_DEMO_ACCOUNT.password : '', placeholder: '请输入密码', autocomplete: 'current-password' })}
-          <div class="auth-login-opts">
-            <label class="auth-remember"><input type="checkbox" name="remember" checked>记住登录邮箱</label>
-            <button type="button" class="link auth-forgot-link" data-action="auth-forgot-password">忘记密码？</button>
-          </div>
-          <p class="error" id="auth-error" role="alert"></p>
-          <button type="submit" class="btn primary auth-submit">${masked ? '登录并解锁完整报价单' : '登录工作台'} ${icon('arrow')}</button>
-          <button type="button" class="btn auth-demo-btn" data-action="demo-quick-login">一键使用演示客户账号登录</button>
-          <p class="auth-switch-foot note">还没有客户账号？<button type="button" class="link" data-action="switch-auth-tab" data-tab="register">立即注册新账号</button></p>
-        </form>` : `<form id="auth-register-form" class="stack" novalidate>
-          <div class="auth-form-grid">
-            ${field({ label: '公司名称', name: 'company', value: registerDraft.company ?? '', required: true, placeholder: '例如 Acme Trading LLC', attributes: 'maxlength="100" autocomplete="organization"' })}
-            ${field({ label: '联系人姓名', name: 'contact', value: registerDraft.contact ?? '', required: true, placeholder: '例如 王经理', attributes: 'maxlength="70" autocomplete="name"' })}
-            ${field({ label: '工作邮箱', name: 'email', type: 'email', value: registerDraft.email ?? '', required: true, placeholder: 'name@company.com', attributes: 'maxlength="100" autocomplete="email"' })}
-            ${field({ label: '联系电话（选填）', name: 'phone', type: 'tel', value: registerDraft.phone ?? '', required: false, placeholder: '例如 +1 213 555 0199', attributes: 'maxlength="40" autocomplete="tel"' })}
-          </div>
-          ${passwordField({ label: '设置登录密码', name: 'password', value: passwordDraft, placeholder: '至少 6 位字符（建议含字母与数字）', autocomplete: 'new-password', attributes: 'minlength="6" data-password-strength' })}
-          <div class="auth-strength" data-level="${strength.level}" aria-live="polite">
-            <div class="auth-strength-track"><span style="width:${strengthWidth}"></span></div>
-            <small id="auth-strength-label">${e(strength.label)}</small>
-          </div>
-          ${passwordField({ label: '确认登录密码', name: 'confirmPassword', value: registerDraft.confirmPassword ?? '', placeholder: '请再次输入登录密码', autocomplete: 'new-password', attributes: 'minlength="6"' })}
-          <div class="auth-agreement-box${hasReadTerms ? ' is-read' : ''}" id="auth-agreement-box">
-            <div class="auth-agreement-top">
-              <strong>协议阅读与合规确认</strong>
-              <span class="auth-agreement-badge${hasReadTerms ? ' is-read' : ''}" id="auth-agreement-status">${hasReadTerms ? `已阅读 ${e(AUTH_AGREEMENT_VERSION)}` : '需先阅读协议'}</span>
-            </div>
-            <label class="auth-agreement-check">
-              <input type="checkbox" name="agreeTerms" id="auth-agree-terms" ${registerDraft.agreed ? 'checked' : ''}>
-              <span>我已完整阅读并同意 <button type="button" class="link auth-doc-link" data-action="open-auth-agreement" data-doc="terms">《用户服务协议》</button> 与 <button type="button" class="link auth-doc-link" data-action="open-auth-agreement" data-doc="privacy">《隐私与货运数据保护政策》</button></span>
-            </label>
-            <div class="auth-agreement-foot">
-              <span class="note">为保障托运申报与隐私脱敏规则清晰，首次勾选需打开协议全文阅读并确认。</span>
-              <button type="button" class="btn small auth-read-btn" data-action="open-auth-agreement" data-doc="terms">${hasReadTerms ? '重温协议内容' : '阅读协议全文'}</button>
-            </div>
-          </div>
-          <p class="error" id="auth-error" role="alert"></p>
-          <button type="submit" class="btn primary auth-submit">${masked ? '完成注册并导入询价单' : '完成注册并进入工作台'} ${icon('arrow')}</button>
-          <p class="auth-switch-foot note">已有企业账号？<button type="button" class="link" data-action="switch-auth-tab" data-tab="login">直接登录</button></p>
-        </form>`}
+
+        <footer class="split-main-foot${activeTab === 'register' ? ' is-register' : ''}">
+          <span>© 2026 HYE Freight Portal</span>
+          <span>企业认证与协议合规体系</span>
+        </footer>
       </section>
     </div>
   </div>`;

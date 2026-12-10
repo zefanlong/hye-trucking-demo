@@ -1,6 +1,6 @@
-import { displayAddress, hasStreetAddress, postalCode } from './model.js?v=quote-progress-30';
-import { locateStreetAddress } from './address-search.js?v=quote-progress-30';
-import { loadZipPoints } from './route-map.js?v=quote-progress-30';
+import { displayAddress, hasStreetAddress, postalCode } from './model.js?v=quote-progress-31';
+import { locateStreetAddress } from './address-search.js?v=quote-progress-31';
+import { loadZipPoints } from './route-map.js?v=quote-progress-31';
 
 const imageryTiles = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}';
 const minZoom = 3;

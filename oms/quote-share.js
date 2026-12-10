@@ -1,7 +1,7 @@
 import {
-  addressTypes, addressTypeFor, carrierProfiles, equipmentSummary, packaging,
+  addressTypes, addressTypeFor, carrierProfiles, equipmentSummary, estimatedLinearFeet, packaging,
   pricingSnapshot, quoteModes, selectedRate, selectedServices, shipmentMode, shortAddress, totals
-} from './model.js?v=quote-progress-30';
+} from './model.js?v=quote-progress-31';
 
 const shareStorageKey = 'hye-oms-shared-quotes-v1';
 const authLogoutKey = 'hye-oms-demo-logged-out';
@@ -131,11 +131,13 @@ export function maskShareSnapshot(snapshot) {
   const rates = [...(snapshot.rates ?? [])];
   const selected = rates.find(rate => rate.id === snapshot.selectedRateId) ?? null;
   const sorted = rates.filter(rate => rate.id !== selected?.id).sort((a, b) => a.total - b.total);
-  const previewRates = (selected ? [selected, ...sorted] : sorted).slice(0, 3).map(rate => {
+  const cheapestTotal = rates.length ? Math.min(...rates.map(rate => rate.total)) : null;
+  const previewRates = (selected ? [selected, ...sorted] : sorted).slice(0, 4).map(rate => {
     const profile = carrierProfiles[rate.carrierId];
     return {
       id: rate.id,
       selected: rate.id === selected?.id,
+      cheapest: cheapestTotal !== null && rate.total === cheapestTotal,
       carrierName: profile?.name ?? rate.carrierName ?? '合作承运商',
       logo: rate.logo || profile?.logo || '',
       serviceName: rate.name,
@@ -147,12 +149,14 @@ export function maskShareSnapshot(snapshot) {
       expired: !(rate.expiresAt > Date.now())
     };
   });
+  const linearFeet = mode === 'ftl' ? 0 : estimatedLinearFeet(shipment);
   return {
     shareCode: snapshot.shareCode || '',
     maskedQuoteId: maskSourceQuoteId(snapshot.sourceQuoteId),
     sharedAt: snapshot.sharedAt,
     modeLabel: quoteModes[mode] ?? 'LTL 零担',
     equipment: mode === 'ftl' ? equipmentSummary(shipment) : '',
+    linearFeetText: Number.isFinite(linearFeet) && linearFeet > 0 ? `${linearFeet.toFixed(2).replace(/\.00$/, '')} 线性英尺` : '',
     originLabel: shortAddress(shipment.origin) || '待补充地址',
     destinationLabel: shortAddress(shipment.destination) || '待补充地址',
     originAddressType: addressTypes[addressTypeFor(shipment, 'origin')] ?? '未指定',
@@ -160,6 +164,7 @@ export function maskShareSnapshot(snapshot) {
     pickupDate: shipment.pickupDate || '待确认',
     cargoSummary: `${cargo.quantity} ${packageType} · 总重 ${Math.round(cargo.weight)} lb`,
     cargoLineCount: shipment.items.length,
+    totalRatesCount: rates.length,
     services: {
       origin: selectedServices(shipment, 'origin').map(item => item.label),
       destination: selectedServices(shipment, 'destination').map(item => item.label)
