@@ -1,4 +1,4 @@
-import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=quote-progress-31';
+import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=custom-single-1';
 import { quoteFlowState, mergeQuoteBatch, sameRateTerms, matchRate } from './quote-flow.js?v=quote-progress-31';
 
 const liftgateHelp = '现场没有装卸平台或叉车，需要用车尾升降平台在地面和车厢之间装卸货物。';
@@ -219,32 +219,22 @@ export function exampleCustomShipment() {
     {
       ...emptyCustomStop(), address: addressValue(demoAddresses[0]), addressType: 'commercial-dock',
       date: dateInZone(defaultZone, 1), contact: '洛杉矶仓库联系人', phone: '+1 213 555 0101', phoneExtension: '101',
-      reference: 'PU-LA-DEMO-001', notes: '从西门进入，提取货物 1，共 10 托盘。'
-    },
-    {
-      ...emptyCustomStop(), address: '411 Demo Road, Phoenix, AZ 85001', addressType: 'commercial-no-dock',
-      date: dateInZone(defaultZone, 2), contact: '凤凰城仓库联系人', phone: '+1 602 555 0102', phoneExtension: '102',
-      reference: 'PU-PHX-DEMO-002', notes: '抵达后联系现场人员，提取货物 2，共 3 托盘。', services: ['liftgate']
+      reference: 'PU-LA-DEMO-001', notes: '从西门进入，提取两批货物，共 13 托盘。'
     }
   ];
   const destination = [
     {
       ...emptyCustomStop(), address: addressValue(demoAddresses[1]), addressType: 'commercial-dock',
       date: dateInZone(defaultZone, 5), contact: '芝加哥收货联系人', phone: '+1 312 555 0103', phoneExtension: '201',
-      reference: 'DEL-CHI-DEMO-001', notes: '卸下货物 1，共 10 托盘，到收货窗口登记。', services: ['appointment', 'notify']
-    },
-    {
-      ...emptyCustomStop(), address: '88 Sample Drive, Indianapolis, IN 46201', addressType: 'commercial-no-dock',
-      date: dateInZone(defaultZone, 6), contact: '印第安纳波利斯收货联系人', phone: '+1 317 555 0104', phoneExtension: '202',
-      reference: 'DEL-IND-DEMO-002', notes: '卸下货物 2，共 3 托盘，需要尾板卸货。', services: ['liftgate', 'appointment']
+      reference: 'DEL-CHI-DEMO-001', notes: '卸下两批货物，共 13 托盘，到收货窗口登记。', services: ['appointment', 'notify']
     }
   ];
   return {
-    ...emptyShipment(), stops: { origin, destination },
-    origin: origin[0].address, destination: destination[1].address,
-    pickupDate: origin[0].date, deliveryDate: destination[1].date,
-    addressTypes: { origin: origin[0].addressType, destination: destination[1].addressType },
-    services: { origin: ['liftgate'], destination: ['appointment', 'notify', 'liftgate'] },
+    ...emptyShipment(), mode: 'custom', stops: { origin, destination },
+    origin: origin[0].address, destination: destination[0].address,
+    pickupDate: origin[0].date, deliveryDate: destination[0].date,
+    addressTypes: { origin: origin[0].addressType, destination: destination[0].addressType },
+    services: { origin: [], destination: ['appointment', 'notify'] },
     items: [
       {
         type: 'pallet', quantity: 10, weight: 400, length: 48, width: 40, height: 48,
@@ -253,7 +243,7 @@ export function exampleCustomShipment() {
       },
       {
         type: 'pallet', quantity: 3, weight: 400, length: 48, width: 40, height: 60,
-        originStopId: origin[1].id, destinationStopId: destination[1].id,
+        originStopId: origin[0].id, destinationStopId: destination[0].id,
         commodities: [{ ...emptyCommodity(), description: '家具配件（加固包装）', declaredValue: '4500', pieceType: 'box', pieceCount: '4' }]
       }
     ]
@@ -834,19 +824,22 @@ export function updateTicket(id, reply = '', files = []) {
 }
 
 export function saveCustomRequest(fields) {
+  const error = customDataError(fields);
+  if (error) return { error };
   const state = currentState();
   const request = { ...structuredClone(fields), id: idFor('CQ-'), date: dateInZone(), revision: 1, createdAt: Date.now(), updatedAt: Date.now() };
   persist({ ...state, customRequests: [request, ...(state.customRequests ?? [])] });
   return request;
 }
 
-export const customRequestStatuses = { waiting: '待报价', reviewing: '修改审核中', quoted: '可下单', expired: '报价已过期', booked: '已下单' };
+export const customRequestStatuses = { waiting: '待报价', needsEdit: '待修改', quoted: '待下单', expired: '报价已过期', booked: '已下单' };
 export function customChangeTicket(request, tickets = currentState().tickets) {
   return tickets.find(ticket => ticket.customRequestId === request?.id && ticket.customChange && ticket.status !== 'closed');
 }
 export function customRequestStatus(request, tickets = currentState().tickets) {
   if (request.orderId) return 'booked';
-  if (customChangeTicket(request, tickets)) return 'reviewing';
+  if (customChangeTicket(request, tickets)) return 'waiting';
+  if (request.returnReason) return 'needsEdit';
   if (!request.quote || request.quote.revision !== (request.revision ?? 1)) return 'waiting';
   return request.quote.expiresAt > Date.now() ? 'quoted' : 'expired';
 }
@@ -875,11 +868,12 @@ function customDataSignature(value, key = '') {
 function customDataError(data) {
   if (!data.shipment?.items?.length || !data.requirements?.trim() || !data.contact?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email ?? '')) return '请填写需求说明、联系人和有效邮箱。';
   const groups = customShipmentStops(data.shipment, data.details);
+  if (sides.some(side => groups[side].length !== 1)) return '定制询价只支持一个提货点和一个送货点。';
   const stops = [...groups.origin, ...groups.destination];
   if (stops.some(stop => !stop.address?.trim())) return '请填写所有提送货地点。';
   const dates = stops.filter(stop => stop.date).map(stop => stop.date);
-  if (dates.some((date, index) => index && date < dates[index - 1])) return '请检查各地点日期的先后顺序。';
-  if (data.shipment.items.some(item => { const route = customCargoRoute(item, groups); return !route.originStopId || !route.destinationStopId; })) return '请为每批货物选择有效的提货点和送货点。';
+  if (dates.some((date, index) => index && date < dates[index - 1])) return '送货日期不能早于提货日期。';
+  if (data.shipment.items.some(item => { const route = customCargoRoute(item, groups); return !route.originStopId || !route.destinationStopId; })) return '货物与提送货地点不匹配，请重新填写。';
   if (!cargoReady(data.shipment) || !hazardDeclarationsReady(data.shipment)) return '请检查货物和危险品申报。';
   return '';
 }
@@ -900,7 +894,7 @@ export function submitCustomRequestChange(requestId, fields, revision, reason) {
   return ticket ? { ticket } : { error: '无法提交修改申请，请重试。' };
 }
 // Demo-only support action. Approved snapshots and quotes are committed together.
-export function simulateCustomResponse(requestId, decision = 'approve', expectedTicketId, expectedRevision) {
+export function simulateCustomResponse(requestId, decision = 'approve', expectedTicketId, expectedRevision, reason = '') {
   const state = currentState();
   const request = state.customRequests?.find(entry => entry.id === requestId);
   if (!request || request.orderId) return { error: '该询价无法再更新报价。' };
@@ -908,7 +902,9 @@ export function simulateCustomResponse(requestId, decision = 'approve', expected
   if (pending && pending.customChange.revision !== (request.revision ?? 1)) return { error: '申请版本已过期，请撤回后重新提交。' };
   const at = Date.now();
   if ((expectedTicketId !== undefined && (pending?.id ?? '') !== expectedTicketId) || (expectedRevision !== undefined && Number(expectedRevision) !== (request.revision ?? 1))) return { error: '审核资料已变化，请关闭后重新核对。' };
-  const rejected = pending && decision === 'reject';
+  if (request.returnReason && !pending) return { error: '请等待客户修改资料并重新提交。' };
+  const rejected = decision === 'reject';
+  if (rejected && !reason.trim()) return { error: '请填写退回原因。' };
   const data = pending && !rejected ? pending.customChange.after : customRequestData(request);
   const error = customDataError(data);
   if (!rejected && error) return { error };
@@ -916,13 +912,14 @@ export function simulateCustomResponse(requestId, decision = 'approve', expected
   let quote = request.quote;
   if (!rejected) {
     const groups = customShipmentStops(data.shipment, data.details);
-    const freight = Math.round(48000 + totals(data.shipment).weight * 38 + (groups.origin.length + groups.destination.length - 2) * 12500);
+    const freight = Math.round(48000 + totals(data.shipment).weight * 38);
     const accessorial = sides.reduce((sum, side) => sum + groups[side].reduce((subtotal, stop) => subtotal + serviceOptions[side].filter(service => (stop.services ?? []).includes(service.id)).reduce((fees, service) => fees + service.fee, 0), 0), 0);
-    quote = { id: idFor('CQT-'), reference: idFor('CQR-'), revision, simulated: true, carrierId: 'custom', carrierName: 'HYE Freight 定制运输', name: '多点提送方案', days: '按约定交接日期安排', freight, accessorial, total: freight + accessorial, createdAt: at, expiresAt: at + 86400000 };
+    quote = { id: idFor('CQT-'), reference: idFor('CQR-'), revision, simulated: true, carrierId: 'custom', carrierName: 'HYE Freight 定制运输', name: '定制运输方案', days: '按约定交接日期安排', freight, accessorial, total: freight + accessorial, createdAt: at, expiresAt: at + 86400000 };
   }
-  const updated = { ...request, ...structuredClone(data), revision, quote, updatedAt: at };
+  const updated = { ...request, ...structuredClone(data), revision, quote: rejected ? null : quote, updatedAt: at,
+    returnReason: rejected ? reason.trim() : '', returnedDraft: rejected ? pending?.customChange.after : undefined };
   const tickets = pending ? state.tickets.map(ticket => ticket.id === pending.id ? { ...ticket, status: 'closed', resolution: rejected ? 'rejected' : 'approved', updatedAt: at,
-    messages: [...ticket.messages, { by: 'support', text: rejected ? '【演示】修改申请未通过，保留原资料。' : '【演示】修改申请已审核通过，资料和报价已更新。', at }] } : ticket) : state.tickets;
+    messages: [...ticket.messages, { by: 'support', text: rejected ? '【演示】资料已退回，请修改后重新提交。退回原因：' + reason.trim() : '【演示】修改申请已审核通过，资料和报价已更新。', at }] } : ticket) : state.tickets;
   persist({ ...state, tickets, customRequests: state.customRequests.map(entry => entry.id === requestId ? updated : entry) });
   return { request: updated };
 }

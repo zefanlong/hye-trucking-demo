@@ -9,9 +9,9 @@ import {
   pricingChanges, pricingSnapshot, forkSharedQuote, totals, packaging, toggleQuoteStar,
   createTicket, updateTicket, caseTypes, caseKind, caseRoute, caseHref, caseCategory, latestCase, validateCase,
   canClaimOrder, canReorderOrder, prepareOrderReorder, canRequestOrderChange, editableOrderStops, planOrderChange, planOrderCargoChange, planOrderCancellation, submitOrderChange,
-  emptyCustomStop, customShipmentStops, customCargoRoute, customCargoIdentities, exampleCustomShipment, customRequestStatus, customChangeTicket, submitCustomRequestChange, simulateCustomResponse, bookCustomRequest
-} from './model.js?v=quote-progress-31';
-import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=quote-progress-31';
+  customShipmentStops, customCargoIdentities, exampleCustomShipment, customRequestStatus, customChangeTicket, submitCustomRequestChange, simulateCustomResponse, bookCustomRequest
+} from './model.js?v=custom-single-1';
+import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=custom-single-1';
 import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-31';
 import {
   quoteView, ratesView, ordersView, billingView, accountView, accountTabs, walletContent, walletRows, walletRechargeForm, walletRechargeConfirmation, dashboardView, campaignDetails, orderRows, billRows, billDetail,
@@ -24,29 +24,29 @@ import {
   authAgreementDialog, authAgreementBody,
   quoteHistoryDialog, filterQuoteHistory, quoteHistoryTabsMarkup, quoteHistoryResultsMarkup,
   portalNoticeBar, portalNoticeDialog,
-  orderChangeEditor, orderChangeReview, orderCancellationForm, customRouteSummary, customStopLabel, customStopCargo
-} from './views.js?v=quote-progress-31';
+  orderChangeEditor, orderChangeReview, orderCancellationForm, customRouteSummary
+} from './views.js?v=custom-single-1';
 import {
   portalNotices, noticesForRoute, dismissPortalNotice
 } from './portal-notices.js?v=quote-progress-31';
 import {
   createShareSnapshot, resolveShareInput, decodeShareToken,
   isClientAuthenticated, setClientAuthenticated, savePendingShareToken, readPendingShareToken
-} from './quote-share.js?v=quote-progress-31';
+} from './quote-share.js?v=custom-single-1';
 import {
   AUTH_AGREEMENT_VERSION, DEFAULT_DEMO_ACCOUNT, authAgreements,
   authenticateDemoAccount, registerDemoAccount, evaluatePasswordStrength, readRememberedEmail
 } from './auth-demo.js?v=quote-progress-31';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-31';
+import { customRequestChanges } from './custom-changes.js?v=custom-single-1';
 import { renderRouteMap } from './route-map.js?v=quote-progress-31';
-import { orderDocument } from './order-documents.js?v=quote-progress-31';
-import { bindAddressSuggestions } from './address-search.js?v=quote-progress-31';
-import { createSatelliteDrawer } from './satellite-preview.js?v=quote-progress-31';
-import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=quote-progress-31';
+import { orderDocument } from './order-documents.js?v=custom-single-1';
+import { bindAddressSuggestions } from './address-search.js?v=custom-single-1';
+import { createSatelliteDrawer } from './satellite-preview.js?v=custom-single-1';
+import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=custom-single-1';
 import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-31';
 import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-31';
 import { quoteProvider } from './quote-provider.js?v=quote-progress-31';
-import { setSidebarSort } from './quote-sidebar.js?v=quote-progress-31';
+import { setSidebarSort } from './quote-sidebar.js?v=custom-single-1';
 
 const workspace = document.querySelector('#workspace');
 const workspaceScrolls = () => getComputedStyle(workspace).overflowY === 'auto';
@@ -730,8 +730,12 @@ function render(moveFocus = false, message = '') {
     const key = reorderOrder ? 'reorder:' + reorderOrder.id : customEditing?.id ?? 'new';
     if (key !== customDraftKey) {
       customDraftKey = key;
-      customDraft = customDrafts.get(key) ?? reorder ?? (customEditing ? { shipment: structuredClone(customEditing.shipment ?? { ...emptyShipment(), origin: customEditing.origin ?? '', destination: customEditing.destination ?? '' }), details: structuredClone(customEditing.details ?? {}),
-        fields: Object.fromEntries(['contact', 'email', 'phone', 'requirements'].map(name => [name, customEditing[name]])), units: customEditing.units ?? state.profile.units, revision: customEditing.revision ?? 1, reason: '' } : emptyCustomDraft());
+      const source = customEditing?.returnedDraft ?? customEditing;
+      customDraft = customDrafts.get(key) ?? reorder ?? (source ? {
+        shipment: structuredClone(source.shipment), details: structuredClone(source.details ?? {}),
+        fields: Object.fromEntries(['contact', 'email', 'phone', 'requirements'].map(name => [name, source[name]])),
+        units: source.units ?? state.profile.units, revision: customEditing.revision ?? 1, reason: ''
+      } : emptyCustomDraft());
       if (customEditing) customDraft.shipment = customCargoIdentities(customDraft.shipment);
     }
   }
@@ -756,7 +760,7 @@ function render(moveFocus = false, message = '') {
   if (header) breadcrumb.innerHTML = header.path;
   else breadcrumb.textContent = labels[section];
   const toolbarContent = section === 'custom' && !id
-    ? '<button type="button" class="btn small" data-action="fill-custom-example" aria-label="填入两提两卸示例"><span class="custom-example-full">填入两提两卸示例</span><span class="custom-example-short" aria-hidden="true">填入示例</span></button>'
+    ? '<button type="button" class="btn small" data-action="fill-custom-example">填入示例</button>'
     : header?.action ?? '';
   toolbarAction.innerHTML = toolbarContent;
   toolbarAction.hidden = !toolbarContent;
@@ -871,10 +875,8 @@ function readCargo(form, previousItems, displayUnits = units, legacyDescription 
       const [first = emptyCommodity(), ...other] = itemCommodities(previous, index === 0 ? legacyDescription : '');
       commodities.push({ ...first, freightClass: quickClass.value }, ...other);
     }
-    const route = Object.fromEntries(Array.from(row.querySelectorAll('[data-cargo-route] select'), input => [input.name, input.value]));
     return {
       ...previous,
-      ...route,
       type: read('type'), quantity: read('quantity') === '' ? '' : Number(read('quantity')),
       weight: measurement('weight', weightFactor), length: measurement('length', lengthFactor),
       width: measurement('width', lengthFactor), height: measurement('height', lengthFactor),
@@ -908,7 +910,9 @@ function readCustomDraft(form) {
       ...shipment, stops, origin: origin.address, destination: destination.address,
       addressTypes: { origin: origin.addressType, destination: destination.addressType }, services,
       pickupDate: origin.date, deliveryDate: destination.date,
-      items: readCargo(form, shipment.items, units)
+      items: readCargo(form, shipment.items, units).map(item => ({
+        ...item, originStopId: origin.id, destinationStopId: destination.id
+      }))
     },
     details: Object.fromEntries(stopSides.flatMap(side => Object.entries({
       Contact: endpoints[side].contact, Phone: endpoints[side].phone, PhoneExtension: endpoints[side].phoneExtension,
@@ -982,25 +986,7 @@ function updateCustomShipment(form) {
   const stops = shipment.stops;
   workspace.querySelector('#custom-route-preview').innerHTML = customRouteSummary(stops, shipment, units);
   updateCargoMetrics(shipment, units, form);
-  form.querySelectorAll('[data-custom-stop]').forEach(element => {
-    const { side, stopId } = element.dataset;
-    const stop = stops[side].find(stop => stop.id === stopId);
-    const label = side === 'origin' ? '提货' : '送货';
-    element.querySelector('.stop-heading').textContent = stop.address ? shortAddress(stop.address) : `${label}点 ${stops[side].indexOf(stop) + 1}`;
-    element.querySelector('[data-stop-cargo]').innerHTML = customStopCargo(shipment, side, stop, units);
-  });
   markCustomChanges(form);
-  form.querySelectorAll('[data-cargo-row]').forEach((row, index) => {
-    const route = customCargoRoute(shipment.items[index], stops);
-    row.querySelector('[data-cargo-route-error]').hidden = Boolean(route.originStopId && route.destinationStopId);
-    for (const side of stopSides) {
-      const select = row.querySelector(`[name="${side}StopId"]`);
-      for (const option of select.options) {
-        const stopIndex = stops[side].findIndex(stop => stop.id === option.value);
-        if (stopIndex >= 0) option.textContent = customStopLabel(stops[side][stopIndex], side, stopIndex);
-      }
-    }
-  });
 }
 
 function readShipment() {
@@ -1146,7 +1132,7 @@ function editCargo(editItems, nextUnits) {
     editItems?.(shipment.items);
     Object.assign(shipment, customCargoIdentities(shipment, false));
     customDraft.units = nextUnits ?? customDraft.units;
-    customForm.querySelector('#cargo-editor').outerHTML = cargoEditor({ shipment }, customDraft.units, shipment.stops);
+    customForm.querySelector('#cargo-editor').outerHTML = cargoEditor({ shipment }, customDraft.units);
     initializePhoneInputs(customForm);
     updateCustomShipment(customForm);
     return shipment.items;
@@ -1283,12 +1269,21 @@ const actions = {
     const pending = customChangeTicket(request, state.tickets);
     showDialog('模拟客服处理', `<p class="note">演示操作：模拟客服审核资料并返回报价。</p>
       ${pending ? `<p>申请工单 ${e(pending.id)}</p>${customChangeComparison(pending.customChange)}<details class="custom-change-review"><summary>核对本次修改资料</summary>${customRequestSnapshot(pending.customChange.after)}</details>` : '<p>按当前运输需求生成一份演示报价，有效期 24 小时。</p>'}
-      <div class="actions end">${pending ? `<button class="btn small" type="button" data-action="custom-response" data-id="${e(id)}" data-decision="reject" data-ticket="${e(pending?.id ?? '')}" data-revision="${request.revision ?? 1}">模拟审核不通过</button>` : ''}<button class="btn primary small" type="button" data-action="custom-response" data-id="${e(id)}" data-decision="approve" data-ticket="${e(pending?.id ?? '')}" data-revision="${request.revision ?? 1}">${pending ? '模拟审核通过并返回报价' : '返回演示报价'}</button></div>`, 'review');
+      <label class="field"><span>退回原因（退回时必填）</span><textarea id="custom-return-reason" rows="2" maxlength="500" placeholder="例如：请补充收货仓库的预约时间"></textarea></label>
+      <div class="actions end"><button class="btn small" type="button" data-action="custom-response" data-id="${e(id)}" data-decision="reject" data-ticket="${e(pending?.id ?? '')}" data-revision="${request.revision ?? 1}">退回修改</button><button class="btn primary small" type="button" data-action="custom-response" data-id="${e(id)}" data-decision="approve" data-ticket="${e(pending?.id ?? '')}" data-revision="${request.revision ?? 1}">${pending ? '模拟审核通过并返回报价' : '返回演示报价'}</button></div>`, 'review');
   },
   'custom-response'({ id, decision, ticket, revision }) {
-    const result = simulateCustomResponse(id, decision, ticket, revision);
+    const reason = dialog.querySelector('#custom-return-reason');
+    if (decision === 'reject' && !reason.value.trim()) {
+      reason.setCustomValidity('请填写退回原因。');
+      reason.reportValidity();
+      reason.oninput = () => reason.setCustomValidity('');
+      return;
+    }
+    const result = simulateCustomResponse(id, decision, ticket, revision, reason.value);
     if (result.error) { notify(result.error); return; }
-    dialog.close(); render(); notify(decision === 'reject' ? '修改申请未通过，原资料已保留' : '资料已核对，演示报价已返回');
+    customDrafts.delete(id);
+    dialog.close(); render(); notify(decision === 'reject' ? '资料已退回，等待客户修改' : '资料已核对，演示报价已返回');
   },
   'custom-book'({ id }) {
     const state = currentState();
@@ -1309,45 +1304,13 @@ const actions = {
       ...emptyCustomDraft(), shipment: exampleCustomShipment(),
       fields: {
         contact: profile.contact, email: profile.email, phone: profile.phone,
-        requirements: '两提两卸示例：先从洛杉矶、凤凰城提货，再依次送至芝加哥、印第安纳波利斯。货物 1 共 10 托盘，从 A1 整批送至 B1；货物 2 共 3 托盘，从 A2 整批送至 B2。请按各地点的预约、到货通知及尾板要求安排运输。'
+        requirements: '请从洛杉矶仓库提取两批货物，共 13 托盘，同车送至芝加哥。送货前请预约并通知收货人。'
       }
     };
     render();
     workspace.scrollTop = 0;
     toolbarAction.querySelector('[data-action="fill-custom-example"]').focus({ preventScroll: true });
-    notify('已填入两提两卸示例，可修改后提交');
-  },
-  'custom-stop'({ side, index, operation }) {
-    const form = workspace.querySelector('#custom-quote-form');
-    if (!form || !stopSides.includes(side)) return;
-    customDraft = readCustomDraft(form);
-    const groups = customDraft.shipment.stops;
-    const stops = groups[side];
-    let nextIndex = Number(index);
-    let affectedCargo = false;
-    if (operation === 'add') {
-      stops.push(emptyCustomStop());
-      nextIndex = stops.length - 1;
-    } else if (operation === 'remove' && stops.length > 1) {
-      const [removed] = stops.splice(nextIndex, 1);
-      for (const item of customDraft.shipment.items) {
-        if (item[side + 'StopId'] !== removed.id) continue;
-        item[side + 'StopId'] = '';
-        affectedCargo = true;
-      }
-      nextIndex = Math.min(nextIndex, stops.length - 1);
-    } else if (operation === 'up' && nextIndex > 0) {
-      [stops[nextIndex - 1], stops[nextIndex]] = [stops[nextIndex], stops[nextIndex - 1]];
-      nextIndex--;
-    } else if (operation === 'down' && nextIndex < stops.length - 1) {
-      [stops[nextIndex], stops[nextIndex + 1]] = [stops[nextIndex + 1], stops[nextIndex]];
-      nextIndex++;
-    } else return;
-    render();
-    const target = document.getElementById('custom-' + stops[nextIndex].id);
-    target?.focus({ preventScroll: true });
-    target.closest('[data-custom-stop]').scrollIntoView({ block: 'nearest' });
-    if (affectedCargo) notify('地点已移除，请为关联货物重新选择' + (side === 'origin' ? '提货点' : '送货点'));
+    notify('已填入一提一卸示例，可修改后提交');
   },
   'open-assistant'() {
     const description = assistantDescriptions.get(location.hash) ?? '';
@@ -2040,19 +2003,11 @@ const submits = {
     const stops = [...shipment.stops.origin, ...shipment.stops.destination];
     const scheduled = stops.filter(stop => stop.date);
     const invalidDate = scheduled.find((stop, index) => index > 0 && stop.date < scheduled[index - 1].date);
-    const invalidCargo = shipment.items.findIndex(item => {
-      const route = customCargoRoute(item, shipment.stops);
-      return !route.originStopId || !route.destinationStopId;
-    });
     if (stops.some(stop => !stop.address) || !fields.requirements || !fields.contact || !fields.email) {
       error.textContent = '请填写提送货地点、需求说明及联系方式。';
     } else if (invalidDate) {
-      error.textContent = '期望交接日期应按路线先后排列，请检查各地点日期或调整地点顺序。';
+      error.textContent = '送货日期不能早于提货日期。';
       form.elements['custom-' + invalidDate.id + 'Date'].focus();
-    } else if (invalidCargo >= 0) {
-      error.textContent = `请为货物 ${invalidCargo + 1} 选择有效的提货点和送货点。`;
-      const row = form.querySelectorAll('[data-cargo-row]')[invalidCargo];
-      row.querySelector('[data-cargo-route] select:invalid')?.focus();
     } else if (!cargoReady(shipment) || !hazardDeclarationsReady(shipment)) {
       error.textContent = '请检查货物尺寸、重量、件数和危险品申报。';
     } else {
@@ -2062,6 +2017,7 @@ const submits = {
         if (result.error) { error.textContent = result.error; return; }
       }
       const request = requestId ? { id: requestId } : saveCustomRequest({ ...fields, shipment, details, units });
+      if (request.error) { error.textContent = request.error; return; }
       form.dataset.submitted = 'true';
       customDrafts.delete(form.dataset.draftKey);
       customDraftKey = '';

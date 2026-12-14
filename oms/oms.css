@@ -236,26 +236,15 @@ button:disabled { cursor: default; }
 .page:has(> .custom-quote) { padding-top: 20px; }
 .custom-quote { container: custom-quote / inline-size; }
 .custom-quote, #custom-quote-form { gap: 14px; }
-.custom-example-short { display: none; }
-@media (max-width: 360px) {
-  .custom-example-full { display: none; }
-  .custom-example-short { display: inline; }
-}
 .custom-quote-fields { margin-top: 12px; }
 .custom-stop-fields, .custom-contact-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; }
 .custom-stop-fields { margin-block: 10px; }
 .custom-stop-columns { align-items: start; }
-.custom-stops-group, .custom-stops-list { display: grid; gap: 10px; min-width: 0; }
-.custom-stops-group > .panel-head { padding: 0 2px; }
-.custom-stops-group > .panel-head .btn { min-height: 32px; padding: 5px 9px; font-size: 12px; }
+.custom-stops-list { display: grid; gap: 10px; min-width: 0; }
 .custom-stop .custom-stop-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .custom-stop .overview-pin, .custom-route-points .overview-pin, .custom-stop-columns .review-stop .overview-pin { width: 25px; height: 25px; font-size: 10px; }
 .custom-stop .stop-panel-head { gap: 7px; }
 .custom-stop .stop-heading::before { content: none; }
-.custom-stop-actions { display: flex; align-items: center; gap: 3px; margin-inline-start: auto; }
-.custom-stop-actions .icon-button { width: 25px; height: 27px; border-color: transparent; background: transparent; font-size: 16px; }
-.custom-stop-actions .icon-button:disabled { opacity: .3; }
-.custom-stop-actions .icon { width: 14px; height: 14px; }
 .custom-stop-cargo { display: grid; gap: 5px; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border); font-size: 12px; }
 .custom-stop-cargo > .panel-head { align-items: baseline; flex-wrap: wrap; gap: 3px 8px; }
 .custom-stop-cargo > .panel-head > strong { font-size: 12px; font-weight: 500; color: #334e6d; }
@@ -287,16 +276,8 @@ button:disabled { cursor: default; }
 .custom-quote-editor .custom-route-points li { font-size: 12px; }
 .custom-quote-editor .custom-route-points .overview-pin { width: 22px; height: 22px; font-size: 10px; }
 .custom-quote-editor .custom-stop-columns { gap: 24px; }
-.custom-quote-editor .custom-stops-group { gap: 10px; }
-.custom-quote-editor .custom-stops-group > .panel-head { padding: 0; }
-.custom-quote-editor .custom-stops-group > .panel-head h2 { font-size: 13px; font-weight: 500; color: var(--muted); }
-.custom-quote-editor .custom-stops-group > .panel-head .btn { min-height: 30px; padding: 4px 8px; }
-.custom-quote-editor .custom-stops-list { gap: 14px; }
 .custom-quote-editor .custom-stop .stop-panel-head { min-height: 47px; background: #f1f5fb; }
 .custom-quote-editor .custom-stop .stop-heading { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.custom-quote-editor .custom-stop-actions .icon-button { width: 26px; height: 26px; border: 1px solid var(--border); border-radius: 5px; background: white; }
-.custom-stop-up { rotate: -90deg; }
-.custom-stop-down { rotate: 90deg; }
 .custom-quote-editor .custom-stop .stop-section { padding: 12px; }
 .custom-quote-editor .custom-stop .field { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .custom-quote-editor .custom-stop .field :is(input, select, textarea) { min-height: 41px; padding-block: 7px; }
@@ -305,15 +286,11 @@ button:disabled { cursor: default; }
 .custom-quote-editor .custom-stop-fields { margin-block: 12px; gap: 10px; }
 .custom-quote-editor .contact-phone { grid-template-columns: minmax(0, 1fr) 80px; gap: 9px; }
 .custom-quote-editor .phone-field .phone-error { grid-column: 1 / -1; }
-.custom-quote-editor .custom-stop-cargo { padding-top: 10px; margin-top: 12px; }
 .custom-quote-editor #cargo-editor { --cargo-inset: 22px; }
 .custom-quote-editor #cargo-editor > .panel-head { padding: 19px 22px 0; border: 0; }
 .custom-quote-editor #cargo-editor > .panel-head > div:first-child { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 10px; }
 .custom-quote-editor #cargo-editor > .panel-head .note { margin: 0; }
 .custom-quote-editor .cargo-item .field :is(input, select) { min-height: 41px; }
-.custom-quote-editor .custom-cargo-route { padding: 12px; border: 1px solid #e0e8f2; border-radius: 6px; background: #f7f9fc; }
-.custom-quote-editor .custom-cargo-route-fields { max-width: none; }
-.custom-quote-editor .custom-cargo-route-arrow { height: 41px; }
 .custom-quote-editor .cargo-editor-footer { padding-top: 0; padding-bottom: 19px; border: 0; }
 .custom-needs-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 24px; margin-top: 15px; }
 .custom-needs-content .custom-quote-fields { margin-top: 0; }
@@ -360,6 +337,7 @@ button:disabled { cursor: default; }
   .custom-quote-editor .custom-stop .field { grid-template-columns: minmax(0, 1fr); }
   .custom-quote-editor .custom-stop .field :is(input, select) { min-height: 41px; }
   .custom-quote-editor .custom-stop-fields > .field:first-child { grid-column: auto; }
+  .custom-quote-editor .custom-stop-fields > .field:nth-last-child(-n+2) { grid-column: 1 / -1; }
   .custom-quote-editor .custom-stop .contact-phone { grid-template-columns: minmax(0, 1fr) 66px; gap: 8px; }
   .custom-quote-editor .custom-stop .contact-phone > .field:last-child { grid-template-columns: minmax(0, 1fr); }
   .custom-quote-editor .phone-field .phone-error { grid-column: 1 / -1; }
@@ -373,9 +351,6 @@ button:disabled { cursor: default; }
   .custom-quote .custom-route-overview .custom-route-head { display: flex; grid-column: 1; grid-row: 1; align-items: center; }
   .custom-quote .custom-route-overview .custom-route-points { grid-column: 1; grid-row: 2; }
   .custom-quote .custom-route-overview .custom-route-head > .note { font-size: 10px; }
-  .custom-quote-editor .custom-cargo-route-fields { grid-template-columns: minmax(0, 1fr); }
-  .custom-quote-editor .custom-cargo-route-arrow { display: none; }
-  .custom-quote-editor .custom-cargo-route-fields .field { grid-template-columns: minmax(0, 1fr); }
   .custom-quote-editor .commodity-fields > .field, .custom-quote-editor .piece-fields > .field { grid-template-columns: minmax(0, 1fr); }
   .custom-needs-content .custom-contact-fields { grid-template-columns: minmax(0, 1fr); }
   .custom-needs-content .custom-contact-fields > .field:nth-child(n) { grid-column: auto; grid-row: auto; }
@@ -590,11 +565,6 @@ details[open] > .sub-disclosure > .icon { rotate: 90deg; }
 .cargo-item-head .icon-button { width: 29px; height: 29px; }
 .cargo-item .cargo-row { grid-template-columns: minmax(90px, 1.3fr) minmax(48px, .65fr) minmax(92px, 1.15fr) repeat(3, minmax(0, .85fr)); }
 .cargo-item .field :is(input, select) { min-height: 37px; }
-.custom-cargo-route { display: grid; gap: 5px; margin-bottom: 13px; padding-bottom: 12px; border-bottom: 1px solid #e4eaf2; }
-.custom-cargo-route-fields { display: grid; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr); align-items: end; gap: 9px; }
-.custom-cargo-route-arrow { display: grid; place-items: center; height: 37px; color: #67798e; }
-.custom-cargo-route-arrow .icon { width: 17px; height: 17px; }
-.custom-cargo-route [data-cargo-route-error] { color: #9c5b17; }
 .cargo-route-label { margin-top: 0; margin-bottom: 5px; color: #173b75; font-size: 12px; font-weight: 500; }
 .cargo-commodities { display: grid; justify-items: start; gap: 12px; margin-top: 14px; }
 .commodity { display: grid; width: 100%; gap: 12px; }
@@ -632,8 +602,6 @@ details[open] > .sub-disclosure > .icon { rotate: 90deg; }
 }
 @container (max-width: 420px) {
   .hazmat-grid { grid-template-columns: minmax(0, 1fr); }
-  .custom-cargo-route-fields { grid-template-columns: minmax(0, 1fr); }
-  .custom-cargo-route-arrow { display: none; }
 }
 @container (min-width: 600px) {
   .stop-panel .contact-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr); }
@@ -1444,6 +1412,8 @@ body:has(.list-pagination) .toast { bottom: calc(98px + env(safe-area-inset-bott
 .custom-record-main .review-cargo > .panel-head { padding: 0 0 10px; }
 .custom-record-main .review-cargo-list { padding-inline: 0; }
 .custom-record-contact .custom-record-section-title > small { flex-basis: 100%; }
+.custom-return-message { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.custom-record-quote .custom-return-message { margin-top: 8px; }
 .custom-record-requirements { margin-bottom: 14px; font-size: 12px; white-space: pre-wrap; }
 .custom-record-contact .detail-list > div { grid-template-columns: 82px minmax(0, 1fr); }
 .custom-record-changes { background: #fffcf5; }

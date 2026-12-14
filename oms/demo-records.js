@@ -28,15 +28,18 @@ export function demoScenarios({ exampleShipment, exampleCustomShipment, priceQuo
       commodities: [{ description: names[index], nmfc: '', freightClass: '70', declaredValue: '3500', pieceType: 'carton', pieceCount: '12', regulated: [] }] }];
     if (mode === 'custom') {
       const start = pickupOffsets[index];
-      shipment.stops.origin.forEach((stop, i) => Object.assign(stop, { date: day(start + i), company: ['West Coast Demo Warehouse', 'Phoenix Demo Warehouse'][i], email: `pickup${i + 1}@example.com`, opensAt: '09:00', closesAt: '17:00' }));
-      shipment.stops.destination.forEach((stop, i) => Object.assign(stop, { date: day(start + 3 + i), company: ['Midwest Demo Receiving', 'Indianapolis Demo Receiving'][i], email: `delivery${i + 1}@example.com`, opensAt: '09:00', closesAt: '17:00' }));
-      shipment.origin = shipment.stops.origin[0].address; shipment.destination = shipment.stops.destination.at(-1).address;
-      shipment.deliveryDate = shipment.stops.destination.at(-1).date;
+      Object.assign(shipment.stops.origin[0], { date: day(start), company: 'West Coast Demo Warehouse', email: 'pickup1@example.com', opensAt: '09:00', closesAt: '17:00' });
+      Object.assign(shipment.stops.destination[0], { date: day(start + 3), company: 'Midwest Demo Receiving', email: 'delivery1@example.com', opensAt: '09:00', closesAt: '17:00' });
+      for (const side of ['origin', 'destination']) {
+        shipment[side] = shipment.stops[side][0].address;
+        shipment.services[side] = shipment.stops[side][0].services;
+      }
+      shipment.deliveryDate = shipment.stops.destination[0].date;
     }
     const quoteId = 'QT-DEMO-SCENARIO-' + number;
     const quote = priceQuote({ id: quoteId }, shipment);
     const rate = structuredClone(quote.rates[index % 3]);
-    if (mode === 'custom') rate.name = '多提多卸定制专线';
+    if (mode === 'custom') rate.name = '定制运输专线';
     const details = { pickupEnd: '17:00' };
     for (const side of ['origin', 'destination']) Object.assign(details, {
       [side + 'Company']: side === 'origin' ? 'HYE Demo Shipping Warehouse' : 'HYE Demo Receiving Center',
@@ -50,7 +53,7 @@ export function demoScenarios({ exampleShipment, exampleCustomShipment, priceQuo
     });
     const timeline = [{ status: 'ready', at: at(-8, 15), text: '订单已创建，等待安排提货。' }];
     if (['picked', 'transit', 'delivered'].includes(status)) timeline.push({ status: 'picked', at: at(pickupOffsets[index], 18), text: '承运商已完成现场交接并提取货物。' });
-    if (['transit', 'delivered'].includes(status)) timeline.push({ status: 'transit', at: at(status === 'transit' ? -1 : -4, 20), location: mode === 'custom' ? 'Phoenix, AZ' : '转运中心', text: mode === 'custom' ? '已完成第二站提货，车辆驶往派送区域。' : '货物已到达转运中心，等待下一段运输。' });
+    if (['transit', 'delivered'].includes(status)) timeline.push({ status: 'transit', at: at(status === 'transit' ? -1 : -4, 20), location: mode === 'custom' ? 'Phoenix, AZ' : '转运中心', text: mode === 'custom' ? '货物已离开提货仓库，正在运往目的地。' : '货物已到达转运中心，等待下一段运输。' });
     if (status === 'delivered') timeline.push({ status: 'delivered', at: at(-2, 20), text: '收货方已签收，交接件数与运输资料一致。' });
     if (status === 'cancelled') timeline.push({ status: 'cancelled', at: at(-1, 17), text: '取消申请已审核通过，运输安排已终止。' });
     return { id, quoteId, reference: 'PO-DEMO-' + number, demoScenario: demoScenarioVersion,
@@ -58,7 +61,7 @@ export function demoScenarios({ exampleShipment, exampleCustomShipment, priceQuo
       proNumber: status === 'ready' || status === 'cancelled' ? '' : 'DEMO-PRO-' + number,
       trackingEvents: timeline,
       ...(status === 'delivered' ? { deliveredAt: new Date(at(-2, 20)).toISOString(), podReceived: day(-1) } : {}),
-      ...(mode === 'custom' ? { requirements: '两提两卸；每批货物仅对应一个提货点和一个送货点。', inquiryContact: { contact: '演示客户', email: 'shipping@example.com', phone: '+1 213 555 0100' } } : {}),
+      ...(mode === 'custom' ? { requirements: '两批货物同车提送，请提前预约交接。', inquiryContact: { contact: '演示客户', email: 'shipping@example.com', phone: '+1 213 555 0100' } } : {}),
       rebills: [] };
   }));
   const byId = new Map(orders.map(order => [order.id, order]));

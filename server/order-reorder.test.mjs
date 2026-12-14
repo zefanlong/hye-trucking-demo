@@ -37,12 +37,12 @@ test('reorder copies effective shipment and contacts without stale schedule, quo
   assert.deepEqual(source, before);
 });
 
-test('custom reorder keeps all pickup/dropoff and cargo associations as an independent editable request', () => {
-  const source = { id: 'CUSTOM-OLD', status: 'rejected', units: 'metric', shipment: exampleCustomShipment(), details: {}, requirements: '多提多卸需求', inquiryContact: { contact: '客户', email: 'shipping@example.com', phone: '+1 213 555 0100' } };
+test('custom reorder keeps one pickup, one delivery and all cargo associations as an independent editable request', () => {
+  const source = { id: 'CUSTOM-OLD', status: 'rejected', units: 'metric', shipment: exampleCustomShipment(), details: {}, requirements: '一提一卸需求', inquiryContact: { contact: '客户', email: 'shipping@example.com', phone: '+1 213 555 0100' } };
   const before = structuredClone(source);
   const draft = prepareOrderReorder(source);
   for (const side of ['origin', 'destination']) {
-    assert.equal(draft.shipment.stops[side].length, 2);
+    assert.equal(draft.shipment.stops[side].length, 1);
     assert.ok(draft.shipment.stops[side].every(stop => stop.date === ''));
   }
   for (const item of draft.shipment.items) {

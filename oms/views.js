@@ -9,17 +9,17 @@ import {
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket,
   isRecentQuote
-} from './model.js?v=quote-progress-31';
-import { customRequestChanges } from './custom-changes.js?v=quote-progress-31';
+} from './model.js?v=custom-single-1';
+import { customRequestChanges } from './custom-changes.js?v=custom-single-1';
 import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-31';
 import {
   AUTH_AGREEMENT_VERSION, DEFAULT_DEMO_ACCOUNT, authAgreements, evaluatePasswordStrength
 } from './auth-demo.js?v=quote-progress-31';
 
 import { e, icon } from './html.js?v=quote-progress-31';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=quote-progress-31';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=custom-single-1';
 import { quoteDemoScenarios } from './quote-flow.js?v=quote-progress-31';
-import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=quote-progress-31';
+import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=custom-single-1';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
@@ -381,20 +381,15 @@ export function quoteAssistantResult(result, shipment, units) {
     <div class="actions end"><button type="button" class="btn primary small" data-action="assistant-apply">${rows.length ? '应用到查价表单' : '应用交接资料'}</button></div>`;
 }
 
-function customStopFields(stop, side, index, count, fullShipment, units) {
+function customStopFields(stop, side) {
   const pickup = side === 'origin';
   const name = pickup ? '提货' : '送货';
   const key = 'custom-' + stop.id;
   const shipment = { [side]: stop.address, addressTypes: { [side]: stop.addressType }, services: { [side]: stop.services } };
   return `<section class="panel stop-panel custom-stop${pickup ? ' pickup-stop' : ''}" data-custom-stop="${key}" data-stop-id="${e(stop.id)}" data-side="${side}" aria-labelledby="${key}-heading">
     <header class="stop-panel-head">
-      <span class="overview-pin${pickup ? '' : ' destination'}" aria-hidden="true">${pickup ? 'A' : 'B'}${index + 1}</span>
-      <h3 class="stop-heading" id="${key}-heading">${e(stop.address ? shortAddress(stop.address) : `${name}点 ${index + 1}`)}</h3>
-      <div class="custom-stop-actions" role="group" aria-label="${name}点 ${index + 1} 操作">
-        <button class="icon-button" type="button" data-action="custom-stop" data-operation="up" data-side="${side}" data-index="${index}" aria-label="上移${name}点 ${index + 1}"${index === 0 ? ' disabled' : ''}>${icon('arrow', 'custom-stop-up')}</button>
-        <button class="icon-button" type="button" data-action="custom-stop" data-operation="down" data-side="${side}" data-index="${index}" aria-label="下移${name}点 ${index + 1}"${index === count - 1 ? ' disabled' : ''}>${icon('arrow', 'custom-stop-down')}</button>
-        <button class="icon-button" type="button" data-action="custom-stop" data-operation="remove" data-side="${side}" data-index="${index}" aria-label="移除${name}点 ${index + 1}"${count === 1 ? ' disabled' : ''}>${icon('close')}</button>
-      </div>
+      <span class="overview-pin${pickup ? '' : ' destination'}" aria-hidden="true">${pickup ? 'A' : 'B'}</span>
+      <h3 class="stop-heading" id="${key}-heading">${name}信息</h3>
     </header>
     <div class="stop-section">
       ${stopAddressFields(shipment, side, 'custom', key)}
@@ -409,32 +404,31 @@ function customStopFields(stop, side, index, count, fullShipment, units) {
         ${field({ label: '备注', name: key + 'Notes', value: stop.notes, attributes: 'maxlength="1000"' })}
       </div>
       ${serviceFields(shipment, side, '附加服务', true, key)}
-      <div data-stop-cargo>${customStopCargo(fullShipment, side, stop, units)}</div>
     </div>
   </section>`;
 }
 
 export function customRouteSummary(stops, shipment, units = 'imperial') {
-  return `<header class="panel-head custom-route-head"><h2 class="subhead">运输路线</h2><span class="note">${stops.origin.length} 个提货点 · ${stops.destination.length} 个送货点${shipment?.items?.length ? ' · ' + cargoTotalsText(shipment, units) : ''}</span></header>
-    <ol class="custom-route-points">${['origin', 'destination'].flatMap(side => stops[side].map((stop, index) => {
+  return `<header class="panel-head custom-route-head"><h2 class="subhead">运输路线</h2><span class="note">${shipment?.items?.length ? cargoTotalsText(shipment, units) : ''}</span></header>
+    <ol class="custom-route-points">${['origin', 'destination'].flatMap(side => stops[side].map(stop => {
       const pickup = side === 'origin';
-      return `<li><span class="overview-pin${pickup ? '' : ' destination'}" aria-hidden="true">${pickup ? 'A' : 'B'}${index + 1}</span><span>${e(stop.address ? shortAddress(stop.address) : `填写${pickup ? '提货' : '送货'}地址`)}</span></li>`;
+      return `<li><span class="overview-pin${pickup ? '' : ' destination'}" aria-hidden="true">${pickup ? 'A' : 'B'}</span><span>${e(stop.address ? shortAddress(stop.address) : `填写${pickup ? '提货' : '送货'}地址`)}</span></li>`;
     })).join('')}</ol>`;
 }
 
-export function customStopLabel(stop, side, index) {
-  return `${side === 'origin' ? 'A' : 'B'}${index + 1} · ${stop.address ? shortAddress(stop.address) : '未填写地址'}`;
+function customStopLabel(stop, side) {
+  return `${side === 'origin' ? 'A' : 'B'} · ${stop.address ? shortAddress(stop.address) : '未填写地址'}`;
 }
 
 function customCargoRouteText(item, stops) {
   const route = customCargoRoute(item, stops);
   return ['origin', 'destination'].map(side => {
     const index = stops[side].findIndex(stop => stop.id === route[side + 'StopId']);
-    return index < 0 ? (side === 'origin' ? '提货点未记录' : '送货点未记录') : customStopLabel(stops[side][index], side, index);
+    return index < 0 ? (side === 'origin' ? '提货点未记录' : '送货点未记录') : customStopLabel(stops[side][index], side);
   }).join(' → ');
 }
 
-export function customStopCargo(shipment, side, stop, units = 'imperial') {
+function customStopCargo(shipment, side, stop, units = 'imperial') {
   if (!shipment?.items?.length) return '';
   const stops = customShipmentStops(shipment);
   const items = shipment.items.flatMap((item, index) => customCargoRoute(item, stops)[side + 'StopId'] === stop.id ? [{ item, index }] : []);
@@ -447,12 +441,12 @@ export function customStopCargo(shipment, side, stop, units = 'imperial') {
   </div>`;
 }
 
-function customStopReceipt(stop, side, index, shipment, units) {
+function customStopReceipt(stop, side, shipment, units) {
   const pickup = side === 'origin';
   const name = pickup ? '提货' : '送货';
   const services = serviceOptions[side].filter(service => stop.services.includes(service.id)).map(service => service.label).join('、');
   return `<article class="panel review-stop">
-    <header class="review-stop-heading"><span class="overview-pin${pickup ? '' : ' destination'}" aria-hidden="true">${pickup ? 'A' : 'B'}${index + 1}</span><h3 class="subhead">${name}点 ${index + 1}</h3></header>
+    <header class="review-stop-heading"><span class="overview-pin${pickup ? '' : ' destination'}" aria-hidden="true">${pickup ? 'A' : 'B'}</span><h3 class="subhead">${name}信息</h3></header>
     <div class="review-stop-body"><div class="review-address">${stop.company ? `<strong>${e(stop.company)}</strong>` : ''}<p>${e(stop.address)}${stop.unit ? ' · ' + e(stop.unit) : ''}</p>${addressTypes[stop.addressType] ? `<p class="note">${e(addressTypes[stop.addressType])}</p>` : ''}</div>
       ${detailList([
         ['期望日期', e(stop.date)], ['现场联系人', e(stop.contact)],
@@ -475,7 +469,7 @@ export function customRequestSnapshot(request) {
   return `<div class="stack custom-request-snapshot">
     <section class="custom-request-contact">${detailList([['询价联系人', e(request.contact)], ['联系邮箱', e(request.email)], ...(request.phone ? [['联系电话', e(request.phone)]] : []), ['需求说明', e(request.requirements), 'stop-note']])}</section>
     <section class="custom-route-overview">${customRouteSummary(stops, shipment, request.units)}</section>
-    <div class="details-stops custom-stop-columns">${['origin', 'destination'].map(side => `<div class="custom-stops-list">${stops[side].map((stop, index) => customStopReceipt(stop, side, index, shipment, request.units)).join('')}</div>`).join('')}</div>
+    <div class="details-stops custom-stop-columns">${['origin', 'destination'].map(side => `<div class="custom-stops-list">${stops[side].map(stop => customStopReceipt(stop, side, shipment, request.units)).join('')}</div>`).join('')}</div>
     ${shipment?.items?.length ? shipmentCargoCard(shipment, details, 'custom', request.units) : ''}
   </div>`;
 }
@@ -492,7 +486,7 @@ export function customChangeComparison(change, heading = '本次变更') {
 
 function customStatusBadge(request, tickets) {
   const status = customRequestStatus(request, tickets);
-  return `<span class="status ${status === 'quoted' || status === 'booked' ? 'paid' : status === 'reviewing' ? 'pending' : 'ready'}">${customRequestStatuses[status]}</span>`;
+  return `<span class="status ${status === 'needsEdit' ? 'ready' : status === 'quoted' ? 'processing' : status === 'booked' ? 'paid' : ''}">${customRequestStatuses[status]}</span>`;
 }
 function customRecordDisclosure(key, title, preview, body, { open = false, meta = '', className = '' } = {}) {
   return `<details class="custom-record-disclosure ${className}" data-record-section="${key}"${open ? ' open' : ''}>
@@ -505,34 +499,32 @@ function customRecordInformation(request, stops) {
   const units = request.units ?? 'imperial';
   const contact = [request.contact, request.email].filter(Boolean).join(' · ');
   const requirements = request.requirements || '未填写需求说明';
-  const cargoPreview = shipment?.items?.map((item, index) => {
-    const route = customCargoRoute(item, stops);
-    const pins = ['origin', 'destination'].map(side => {
-      const position = stops[side].findIndex(stop => stop.id === route[side + 'StopId']);
-      return position < 0 ? '未指定' : (side === 'origin' ? 'A' : 'B') + (position + 1);
-    }).join(' → ');
-    return `货物 ${index + 1}：${pins} · ${item.quantity} ${packaging[item.type] ?? '件'}`;
-  }).join('；');
+  const cargoPreview = shipment?.items?.map((item, index) =>
+    `货物 ${index + 1}：${item.quantity} ${packaging[item.type] ?? '件'}`).join('；');
   return `<div class="custom-record-stops">${['origin', 'destination'].map(side => {
     const title = side === 'origin' ? '提货信息' : '送货信息';
     const preview = stops[side].map(stop => shortAddress(stop.address) || '地址未填写').join(' / ');
-    return customRecordDisclosure(side, title, e(preview), `<div class="custom-stops-list">${stops[side].map((stop, index) => customStopReceipt(stop, side, index, shipment, units)).join('')}</div>`, { meta: stops[side].length + ' 个地点' });
+    return customRecordDisclosure(side, title, e(preview), `<div class="custom-stops-list">${stops[side].map(stop => customStopReceipt(stop, side, shipment, units)).join('')}</div>`);
   }).join('')}</div>
   ${shipment?.items?.length ? customRecordDisclosure('cargo', '货物明细', e(cargoPreview), shipmentCargoCard(shipment, request.details ?? {}, 'custom', units), { meta: e(cargoTotalsText(shipment, units)) }) : ''}
   ${customRecordDisclosure('contact', '需求与联系', e(requirements), `<p class="custom-record-requirements">${e(requirements)}</p>${detailList([['询价联系人', e(request.contact || '未填写')], ['联系邮箱', e(request.email || '未填写')], ...(request.phone ? [['联系电话', e(request.phone)]] : [])])}`, { meta: e(contact), className: 'custom-record-contact' })}`;
 }
-function customRecordQuote(request, state, quoteCurrent) {
+function customRecordQuote(request, state, quoteCurrent, pending) {
+  if (state === 'needsEdit') return `<aside class="panel custom-record-quote">
+    <header><h2 class="subhead">客服退回原因</h2><p class="custom-return-message">${e(request.returnReason)}</p></header>
+    <div class="custom-record-quote-actions"><a class="btn primary" href="#custom/change/${e(request.id)}">修改资料并重新提交 ${icon('arrow')}</a></div>
+  </aside>`;
   const quote = request.quote;
-  const blocked = state === 'reviewing' || state === 'expired';
+  const blocked = pending || state === 'expired';
   const heading = state === 'booked' ? '已确认报价' : quoteCurrent ? '客服报价' : '等待客服报价';
-  const subtitle = state === 'reviewing' ? '资料审核通过后将更新报价' : state === 'expired' ? '报价已过期，请更新后下单' : state === 'booked' ? '已下单并模拟扣款' : quoteCurrent ? '核对方案后即可下单' : '客服核对需求后，在这里返回运输方案';
+  const subtitle = pending ? '资料审核通过后将更新报价' : state === 'expired' ? '报价已过期，请更新后下单' : state === 'booked' ? '已下单并模拟扣款' : quoteCurrent ? '核对方案后即可下单' : '客服核对需求后，在这里返回运输方案';
   return `<aside class="panel custom-record-quote" aria-labelledby="custom-record-quote-title">
     <header><h2 class="subhead" id="custom-record-quote-title">${heading}</h2><p class="note">${subtitle}</p></header>
-    ${quoteCurrent ? `<div class="custom-record-price${blocked ? ' is-outdated' : ''}"><span class="note">${state === 'reviewing' ? '原报价合计' : state === 'booked' ? '已扣款合计' : '报价合计'} (USD)</span><strong>${money(quote.total)}</strong><p>${e(quote.name)}</p><p class="note">${e(quote.days)}</p>${state === 'booked' ? '' : `<p class="note">有效至 ${ticketTime(quote.expiresAt)}</p>`}</div>
+    ${quoteCurrent ? `<div class="custom-record-price${blocked ? ' is-outdated' : ''}"><span class="note">${pending ? '原报价合计' : state === 'booked' ? '已扣款合计' : '报价合计'} (USD)</span><strong>${money(quote.total)}</strong><p>${e(quote.name)}</p><p class="note">${e(quote.days)}</p>${state === 'booked' ? '' : `<p class="note">有效至 ${ticketTime(quote.expiresAt)}</p>`}</div>
       ${customRecordDisclosure('quote-fees', '费用与报价信息', '', `${detailList([['运输费用', money(quote.freight)], ['附加服务', money(quote.accessorial)], ['报价编号', e(quote.id)], ['对应资料', 'V' + quote.revision]])}`, { className: 'custom-record-quote-fees' })}
       ${quote.simulated ? '<p class="note custom-record-demo-note">演示报价 · 模拟下单与扣款</p>' : ''}` : '<div class="custom-record-quote-waiting"><span aria-hidden="true">—</span><p class="note">返回报价后，可在此确认金额并下单。</p></div>'}
     <div class="custom-record-quote-actions">${state === 'quoted' ? `<button type="button" class="btn primary" data-action="custom-book" data-id="${e(request.id)}">确认报价并下单 ${icon('arrow')}</button>` : ''}
-      ${!request.orderId ? `<button type="button" class="link custom-demo-action" data-action="custom-support" data-id="${e(request.id)}">${state === 'reviewing' ? '模拟客服审核' : state === 'expired' ? '模拟客服更新报价' : '模拟客服返回报价'}</button>` : `<a class="link" href="#orders/custom/${e(request.orderId)}">前往订单管理 ${icon('arrow')}</a>`}
+      ${!request.orderId ? `<button type="button" class="link custom-demo-action" data-action="custom-support" data-id="${e(request.id)}">${pending ? '模拟客服审核' : state === 'expired' ? '模拟客服更新报价' : '模拟客服处理'}</button>` : `<a class="link" href="#orders/custom/${e(request.orderId)}">前往订单管理 ${icon('arrow')}</a>`}
     </div>
   </aside>`;
 }
@@ -543,12 +535,12 @@ function customReceipt(request, heading, tickets) {
   const quoteCurrent = request.quote && request.quote.revision === (request.revision ?? 1);
   const stops = customShipmentStops(request.shipment ?? request, request.details ?? {});
   const changes = lastChange ? customRequestChanges(lastChange.customChange) : [];
-  const changeResult = lastChange ? pending ? '等待客服审核' : ({ approved: '审核通过，资料与报价已更新', rejected: '审核未通过，保留原资料' })[lastChange.resolution] ?? '修改申请已撤回' : '';
+  const changeResult = lastChange ? pending ? '等待客服审核' : ({ approved: '审核通过，资料与报价已更新', rejected: '客服已退回资料' })[lastChange.resolution] ?? '修改申请已撤回' : '';
   const changePreview = [...new Set(changes.map(change => change.group + ' · ' + change.label))].join('、');
   return `${heading}<div class="custom-quote custom-record-detail">
     <section class="panel custom-record-header">
       <div class="panel-head"><div class="custom-record-heading"><h2 class="panel-title">${e(request.id)}</h2>${customStatusBadge(request, tickets)}<p class="note">${e(request.date)} · 资料版本 V${request.revision ?? 1}</p></div>
-        <div class="actions"><a class="link" href="#custom/records">← 询价记录</a>${request.orderId ? `<a class="btn small" href="#orders/custom/${e(request.orderId)}">查看运单</a>` : pending ? '<span class="note">资料审核中</span>' : `<a class="btn small" href="#custom/change/${e(request.id)}">修改资料</a>`}</div>
+        <div class="actions"><a class="link" href="#custom/records">← 询价记录</a>${request.orderId ? `<a class="btn small" href="#orders/custom/${e(request.orderId)}">查看运单</a>` : pending ? '<span class="note">资料审核中</span>' : state === 'needsEdit' ? '' : `<a class="btn small" href="#custom/change/${e(request.id)}">修改资料</a>`}</div>
       </div>
       ${pending ? `<div class="custom-request-pending"><p>修改申请审核中，审核通过后更新资料与报价。</p><a class="link" href="${caseHref(pending)}">查看工单 ${e(pending.id)} →</a></div>` : request.orderId ? `<p class="note custom-record-order-reference">关联运单 <a class="link" href="#orders/custom/${e(request.orderId)}">${e(request.orderId)}</a></p>` : ''}
     </section>
@@ -558,7 +550,7 @@ function customReceipt(request, heading, tickets) {
         ${lastChange ? customRecordDisclosure('changes', pending ? '待审核变更' : '最近修改记录', e(changeResult + (changePreview ? ' · ' + changePreview : '')), `<div class="custom-record-change-link"><span class="note">基于资料 V${lastChange.customChange.revision} 提交</span><a class="link" href="${caseHref(lastChange)}">查看修改工单 →</a></div>${customChangeComparison(lastChange.customChange)}`, { open: Boolean(pending), meta: changes.length + ' 项变更', className: 'custom-record-changes' }) : ''}
         ${customRecordInformation(request, stops)}
       </section>
-      ${customRecordQuote(request, state, quoteCurrent)}
+      ${customRecordQuote(request, state, quoteCurrent, pending)}
     </div>
   </div>`;
 }
@@ -572,8 +564,8 @@ export function customRecordsView(result, filter, tickets) {
     const shipment = request.shipment ?? request;
     return `<tr><td><a class="link" href="#custom/${e(request.id)}">${e(request.id)}</a><small>${e(request.contact)} · ${e(request.date)}</small></td>
       <td><span class="list-cell-value">${routeLabel(shipment)}</span>${shipment.items?.length ? `<small>${e(cargoLabel(shipment))}</small>` : ''}</td>
-      <td>${customStatusBadge(request, tickets)}${request.quote ? `<small>${money(request.quote.total)}${state === 'reviewing' ? ' · 审核后重报' : ''}</small>` : ''}</td>
-      <td class="custom-record-actions"><a class="link" href="#custom/${e(request.id)}">详情</a>${request.orderId ? `<a class="link" href="#orders/custom/${e(request.orderId)}">查看订单</a>` : pending ? `<a class="link" href="${caseHref(pending)}">查看工单</a>` : `<a class="link" href="#custom/change/${e(request.id)}">修改资料</a>`}${state === 'quoted' ? `<button class="btn primary small" type="button" data-action="custom-book" data-id="${e(request.id)}">下单</button>` : ''}</td></tr>`;
+      <td>${customStatusBadge(request, tickets)}${request.quote ? `<small>${money(request.quote.total)}${pending ? ' · 审核后重报' : ''}</small>` : ''}</td>
+      <td class="custom-record-actions"><a class="link" href="#custom/${e(request.id)}">详情</a>${request.orderId ? `<a class="link" href="#orders/custom/${e(request.orderId)}">查看订单</a>` : pending ? `<a class="link" href="${caseHref(pending)}">查看工单</a>` : `<a class="link" href="#custom/change/${e(request.id)}">${state === 'needsEdit' ? '去修改' : '修改资料'}</a>`}${state === 'quoted' ? `<button class="btn primary small" type="button" data-action="custom-book" data-id="${e(request.id)}">下单</button>` : ''}</td></tr>`;
   }).join('') || emptyRow(4, '暂无符合条件的询价记录');
   return `<h1 class="sr-only" tabindex="-1">定制询价记录</h1><div class="panel management-tools" data-filters="customRecords">${managementToolbar(customRequestStatuses, filter, counts, '搜索询价编号、地点或联系人')}</div>
     <div class="management-workspace custom-records-workspace"><div class="panel management-list"><div class="table-wrap" tabindex="0" role="region" aria-label="定制询价记录"><table aria-label="定制询价记录"><thead><tr><th>询价编号 / 联系人</th><th>提送货路线 / 货物</th><th>状态 / 报价</th><th>操作</th></tr></thead><tbody id="listing-rows">${rows}</tbody></table></div></div></div>${paginationControls('customRecords', result)}`;
@@ -587,24 +579,22 @@ export function customQuoteView(profile, requests, request, addresses, draft, ti
   return `${heading}<div class="stack custom-quote custom-quote-editor">
     ${reorderNotice(reorderOrder)}
     ${editing ? `<div class="custom-edit-banner"><div><strong>修改询价资料 · ${e(editing.id)}</strong><p class="note">修改字段会标注「已修改」，提交后生成工单，审核通过后生效。<span id="custom-change-count"></span></p></div><a class="link" href="#custom/${e(editing.id)}">返回记录</a></div>` : ''}
+    ${editing?.returnReason ? `<div class="custom-request-pending"><p class="custom-return-message"><strong>客服退回原因</strong> ${e(editing.returnReason)}</p></div>` : ''}
     <form id="custom-quote-form" class="stack" data-draft-key="${e(editing?.id ?? draftKey)}"${editing ? ` data-request="${e(editing.id)}"` : ''}>
       <section class="panel panel-inset custom-route-panel" aria-labelledby="custom-route-heading">
-        <div class="panel-head"><h2 class="panel-title" id="custom-route-heading">提送货信息</h2><p class="note">支持多提多卸</p></div>
+        <div class="panel-head"><h2 class="panel-title" id="custom-route-heading">提送货信息</h2><p class="note">一提一卸</p></div>
         <div class="custom-route-overview" id="custom-route-preview">${customRouteSummary(stops, shipment, units)}</div>
-      <div class="details-stops custom-stop-columns">${['origin', 'destination'].map(side => {
-        const name = side === 'origin' ? '提货' : '送货';
-        return `<section class="custom-stops-group" aria-labelledby="custom-${side}-title">
-          <header class="panel-head"><h2 class="subhead" id="custom-${side}-title">${name}地点 <span class="note">(${stops[side].length})</span></h2><button class="btn small" type="button" data-action="custom-stop" data-operation="add" data-side="${side}">${icon('plus')}添加${name}点</button></header>
-          <div class="custom-stops-list">${stops[side].map((stop, index) => customStopFields(stop, side, index, stops[side].length, shipment, units)).join('')}</div>
-        </section>`;
-      }).join('')}</div>
+        <div class="details-stops custom-stop-columns">
+          ${customStopFields(stops.origin[0], 'origin')}
+          ${customStopFields(stops.destination[0], 'destination')}
+        </div>
       </section>
       ${addressSuggestions(addresses)}
-      ${cargoEditor({ shipment }, units, stops)}
+      ${cargoEditor({ shipment }, units)}
       <section class="panel panel-inset custom-needs" aria-labelledby="custom-needs-heading">
         <h2 class="panel-title" id="custom-needs-heading">定制需求与联系方式</h2>
         <div class="custom-needs-content">
-        <label class="field custom-quote-fields"><span>需求说明 ${requiredMark}</span><textarea name="requirements" rows="3" maxlength="1500" placeholder="例如多点配送、超长货物、温控要求或预约交接" required>${e(fields.requirements)}</textarea></label>
+        <label class="field custom-quote-fields"><span>需求说明 ${requiredMark}</span><textarea name="requirements" rows="3" maxlength="1500" placeholder="例如超长货物、温控要求或预约交接" required>${e(fields.requirements)}</textarea></label>
         <div class="custom-contact-fields custom-quote-fields">
           ${field({ label: '询价联系人', name: 'contact', value: fields.contact ?? (editing ? '' : profile.contact), attributes: 'maxlength="70"', required: true })}
           ${field({ label: '联系邮箱', name: 'email', type: 'email', value: fields.email ?? (editing ? '' : profile.email), attributes: 'maxlength="100"', required: true })}
@@ -616,7 +606,7 @@ export function customQuoteView(profile, requests, request, addresses, draft, ti
       ${editing ? `<label class="field custom-change-reason"><span>修改说明 ${requiredMark}</span><textarea name="changeReason" required rows="2" maxlength="1500" placeholder="请简要说明本次修改的内容和原因">${e(draft.reason)}</textarea></label>` : ''}
       <div class="custom-submit">
         <p class="error" id="custom-quote-error" role="alert"></p>
-        <div class="actions end"><p class="note">演示询价保存在当前浏览器</p><button class="btn primary shipment-submit" type="submit">${editing ? '提交修改申请' : '提交定制询价'} ${icon('arrow')}</button></div>
+        <div class="actions end"><p class="note">演示询价保存在当前浏览器</p><button class="btn primary shipment-submit" type="submit">${editing?.returnReason ? '重新提交询价' : editing ? '提交修改申请' : '提交定制询价'} ${icon('arrow')}</button></div>
       </div>
     </form>
 
@@ -1043,19 +1033,7 @@ function commodityFields(commodity, index, count, itemIndex) {
   </div>`;
 }
 
-function customCargoRouteFields(item, stops) {
-  const route = customCargoRoute(item, stops);
-  return `<div class="custom-cargo-route" data-cargo-route>
-    <div class="custom-cargo-route-fields">${['origin', 'destination'].map(side => {
-      const label = side === 'origin' ? '提货点' : '送货点';
-      const options = Object.fromEntries([['', '请选择' + label], ...stops[side].map((stop, index) => [stop.id, customStopLabel(stop, side, index)])]);
-      return selectField(label, side + 'StopId', options, route[side + 'StopId'], true);
-    }).join(`<span class="custom-cargo-route-arrow" aria-hidden="true">${icon('arrow')}</span>`)}</div>
-    <p class="note" data-cargo-route-error${route.originStopId && route.destinationStopId ? ' hidden' : ''}>请补齐本批货物的提货点和送货点</p>
-  </div>`;
-}
-
-export function cargoEditor(quote, units, stops = null) {
+export function cargoEditor(quote, units) {
   const { shipment, details = {} } = quote;
   const groups = shipment.items.map((item, index) => {
     const commodities = itemCommodities(item, index === 0 ? details.commodity : '');
@@ -1065,7 +1043,6 @@ export function cargoEditor(quote, units, stops = null) {
         <p class="note" data-cargo-metrics>${cargoItemMetrics(item, units)}</p>
         ${shipment.items.length > 1 ? removeCargoButton(index, shipment.items.length) : ''}
       </div>
-      ${stops ? customCargoRouteFields(item, stops) : ''}
       <div class="cargo-row">${cargoFields(item, units)}</div>
       <div class="cargo-commodities">${commodities.map((commodity, position) => commodityFields(commodity, position, commodities.length, index)).join('')}
         <button type="button" class="link" data-action="add-commodity" data-index="${index}">${icon('plus')}添加一种货品</button>
@@ -1212,8 +1189,8 @@ const campaigns = {
     href: '#ftl', action: '开始 FTL 询价'
   },
   'custom-multistop': {
-    title: '多点配送方案', offer: '免费评估',
-    terms: ['适用于同一批货需要送往两个及以上地点的需求。', '请在需求说明中填写各送货点的 ZIP 和预约时间。方案评估免费，运输费用另行报价。'],
+    title: '定制运输方案', offer: '免费评估',
+    terms: ['适用于一提一卸的特殊货物或预约交接需求。', '请在需求说明中填写货物特点和交接要求。方案评估免费，运输费用另行报价。'],
     href: '#custom', action: '提交定制询价'
   }
 };
@@ -1534,7 +1511,7 @@ function orderInformation(order) {
     ...(shipmentMode(shipment) === 'ftl' ? [['运输类型', 'FTL 整车'], ['车辆', e(equipmentSummary(shipment))]] : []),
     ...(!hasStopReference && order.reference ? [['客户参考号', e(order.reference)]] : [])
   ])}</section>
-  ${shipment.mode === 'custom' && shipment.stops ? `${['origin', 'destination'].map(side => shipment.stops[side].map((stop, index) => customStopReceipt(stop, side, index, shipment, order.units)).join('')).join('')}` : `${shipmentStopCard(shipment, details, 'origin', 'order')}${shipmentStopCard(shipment, details, 'destination', 'order')}`}
+  ${shipment.mode === 'custom' && shipment.stops ? `${['origin', 'destination'].map(side => shipment.stops[side].map(stop => customStopReceipt(stop, side, shipment, order.units)).join('')).join('')}` : `${shipmentStopCard(shipment, details, 'origin', 'order')}${shipmentStopCard(shipment, details, 'destination', 'order')}`}
   ${order.requirements ? `<section class="detail-block"><h3 class="subhead">定制需求</h3><p>${e(order.requirements)}</p></section>` : ''}
   ${shipmentCargoCard(shipment, details, 'order', order.units)}`;
 }
@@ -2334,7 +2311,7 @@ export function authView({
         <div class="scheme-a-hero">
           <span class="split-kicker">北美数字化卡派工作台</span>
           <h2 class="scheme-a-hero-title">一次查价对比 25+ 承运商，透明追踪每票托运</h2>
-          <p class="scheme-a-hero-desc">整合 LTL 零担、FTL 整车与定制多点专线，提供实时核价、装车空间模拟、安全分享协作与电子 BOL / POD 一键归档。</p>
+          <p class="scheme-a-hero-desc">整合 LTL 零担、FTL 整车与定制专线，提供实时核价、装车空间模拟、安全分享协作与电子 BOL / POD 一键归档。</p>
           <div class="scheme-a-metrics">
             <div><strong>48 州</strong><span>覆盖北美干线网络</span></div>
             <div><strong>25+</strong><span>直连认证卡派承运商</span></div>
