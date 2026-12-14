@@ -1,7 +1,7 @@
 import { orderListDates } from './order-list.js?v=quote-progress-31';
 import { calculateLoadSpace, loadSpaceView } from './load-space.js?v=quote-progress-31';
 import {
-  serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
+  serviceOptions, selectedServices, addressTypes, addressTypeFor, zones, unitSettings, packaging, orderStatuses, orderStatusKey, orderTypes, orderType, orderRoute, orderRecordHref, rebillStatuses, rebillCollectionRule, billStatusText, billAmountLabel, rebillCountdownText, rebillMethodText, walletKinds,
   dateInZone, totals, displayAddress, shortAddress, addressValue, invoiceId, billingRecords, money, displayMeasurement,
   carrierProfiles, selectedRate, quoteStatus, quoteInsurance, postalCode, stopDetailsReady, itemCommodities, itemFreightClasses,
   hazardClasses, packingGroups, hazardIdPattern, stopSupplement, cargoReady, orderDocuments,
@@ -9,17 +9,17 @@ import {
   caseTypes, caseKind, caseRoute, caseHref, caseCategory, disputeReasons, claimReasons,
   canClaimOrder, canReorderOrder, canRequestOrderChange, editableOrderStops, orderStopValues, orderChangeLabels, orderStopLabel, customShipmentStops, customCargoRoute, customRequestStatuses, customRequestStatus, customChangeTicket,
   isRecentQuote
-} from './model.js?v=custom-single-1';
-import { customRequestChanges } from './custom-changes.js?v=custom-single-1';
+} from './model.js?v=order-status-1';
+import { customRequestChanges } from './custom-changes.js?v=order-status-1';
 import { callingCodes, parsePhone } from './phone-input.js?v=quote-progress-31';
 import {
   AUTH_AGREEMENT_VERSION, DEFAULT_DEMO_ACCOUNT, authAgreements, evaluatePasswordStrength
 } from './auth-demo.js?v=quote-progress-31';
 
 import { e, icon } from './html.js?v=quote-progress-31';
-import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=custom-single-1';
+import { quoteSidebar, quoteRefreshControl, quoteQueryNotice, quoteLoadingCards } from './quote-sidebar.js?v=order-status-1';
 import { quoteDemoScenarios } from './quote-flow.js?v=quote-progress-31';
-import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=custom-single-1';
+import { formatShareSummary, maskShareSnapshot, maskSourceQuoteId } from './quote-share.js?v=order-status-1';
 export { e, icon, quoteQueryNotice, quoteRefreshControl };
 const requiredMark = '<span class="require" aria-hidden="true">*</span>';
 const workflowSteps = [
@@ -1256,7 +1256,7 @@ export function dashboardView({ orders, quotes, tickets }) {
                 ? '—'
                 : e(orderListDates(order).delivery.date || '待确认');
               return `<tr><td><a class="link" href="${e(orderRecordHref(kind, order))}">${e(order.id)}</a><small>${routeLabel(order.shipment)}</small></td>
-                <td>${status(order.status, orderStatuses)}</td><td class="dashboard-arrival">${arrival}</td></tr>`;
+                <td>${orderStatusBadge(order)}</td><td class="dashboard-arrival">${arrival}</td></tr>`;
             }).join('') || emptyRow(3, '暂无运单')}</tbody></table>
           </div>
         </section>
@@ -1271,7 +1271,8 @@ export function dashboardView({ orders, quotes, tickets }) {
 function recordLink(href, label, selected) {
   return `<a class="link management-record" href="${e(href)}"${selected ? ' aria-current="true"' : ''}>${e(label)}</a>`;
 }
-const customOrderStatuses = { ...orderStatuses };
+const orderStatusLabels = { ...orderStatuses, awaiting_payment: '待付款（测试）', inquiry: '待报价' };
+const orderStatusBadge = order => status(orderStatusKey(order), orderStatusLabels);
 
 function orderDateCell(value) {
   const primary = value.date ? `<time datetime="${e(value.date)}">${e(value.date)}</time>` : '待确认';
@@ -1295,7 +1296,6 @@ function orderTransportContent(order, kind) {
   return cargo.length ? `<span class="list-cell-value">${e(cargo[0])}</span><small>${e(cargo.slice(1).join(' · '))}</small>` : '<span class="note">待确认</span>';
 }
 export function orderRows(orders, selectedId, kind) {
-  const statuses = kind === 'custom' ? customOrderStatuses : orderStatuses;
   return orders.map(order => {
     const inactive = ['cancelled', 'rejected'].includes(order.status);
     const rowClasses = [order.id === selectedId && 'table-row-selected', inactive && 'order-row-inactive'].filter(Boolean).join(' ');
@@ -1306,7 +1306,7 @@ export function orderRows(orders, selectedId, kind) {
     const carrier = order.status === 'inquiry' ? '<span class="note">待报价</span>' : `<span class="list-cell-value">${e(carrierName(order.rate ?? {}))}</span>${number ? `<small>PRO ${e(number)}</small>` : ''}`;
     return `<tr${rowClasses ? ` class="${rowClasses}"` : ''}>
       <td>${recordLink(orderRecordHref(kind, order), order.id, order.id === selectedId)}${reference ? `<small>${e(reference)}</small>` : ''}</td>
-      <td class="order-list-status">${status(order.status, statuses)}</td>
+      <td class="order-list-status">${orderStatusBadge(order)}</td>
       <td class="order-list-route">${route}</td>
       <td class="order-list-pickup">${orderDateCell(dates.pickup)}</td>
       <td class="order-list-delivery">${orderDateCell(dates.delivery)}</td>
@@ -1344,11 +1344,12 @@ export function billRows(bills, selectedId, { type, ordersById }) {
   </tr>`;
   }).join('') || emptyRow(type === 'rebills' ? 5 : 4, type === 'rebills' ? '没有符合条件的补收账单' : '没有符合条件的账单');
 }
-const shipmentStageText = { ready: '等待承运商提货', picked: '货物已交接给承运商', transit: '货物正在运往送货地点', delivered: '货物已完成签收' };
+const shipmentStageText = { pending: '订单已提交，等待客服审核', ready: '等待承运商提货', picked: '货物已交接给承运商', transit: '货物正在运往送货地点', delivered: '货物已送达目的地' };
 function tracking(order) {
   if (canReorderOrder(order)) return '';
   if (order.status === 'awaiting_payment') return '<p class="note">供应商待付款，尚未确认运输安排。</p>';
-  const stages = Object.entries(orderStatuses).filter(([id]) => !['cancelled', 'rejected', 'awaiting_payment'].includes(id));
+  if (order.status === 'pending') return '<p class="note">审核通过后将安排提货。</p>';
+  const stages = Object.entries({ ready: orderStatuses.ready, picked: '已提货', transit: orderStatuses.transit, delivered: orderStatuses.delivered });
   const progress = stages.findIndex(([id]) => id === order.status);
   return `<ol class="order-progress inspector-progress" aria-label="运输节点">${stages.map(([id, name], index) => {
     const event = order.trackingEvents?.find(event => event.status === id);
@@ -1364,7 +1365,7 @@ function orderOverviewSchedule(order) {
   const pickupTime = dates.pickup.time ? `${dates.pickup.time}（当地）` : '';
   if (order.status === 'awaiting_payment') return [['付款状态', 'WARP 测试账户待付款，未确认扣款'], ['预计提货', display(dates.pickup), pickupTime]];
   if (canReorderOrder(order)) return [['运输状态', order.status === 'rejected' ? '运单已驳回。' : '运单已取消。'], ...(order.rejectionReason ? [['驳回原因', order.rejectionReason]] : [])];
-  if (order.status !== 'ready') return [['预计送达', display(dates.delivery)]];
+  if (!['pending', 'ready'].includes(order.status)) return [['预计送达', display(dates.delivery)]];
   return [['预计提货', display(dates.pickup), pickupTime], ['预计送达', display(dates.delivery)]];
 }
 
@@ -1378,7 +1379,7 @@ function orderOverview(order, tickets, claim) {
   const priority = pending.filter(needsAttention).sort((first, second) => Number(second.customerActionRequired === true) - Number(first.customerActionRequired === true));
   const endpoint = (side, pin, label) => `<div class="order-overview-stop"><span class="overview-pin${side === 'destination' ? ' destination' : ''}" aria-hidden="true">${pin}</span><div><span class="note">${label}</span><strong>${e(shortAddress(shipment[side]) || '—')}</strong></div></div>`;
   const latestEvent = order.trackingEvents?.at(-1);
-  const latest = latestEvent?.text || (order.status === 'cancelled' ? '运单已取消' : order.status === 'rejected' ? '运单已驳回，可修改资料后重新下单' : order.status === 'awaiting_payment' ? '供应商待付款，尚未确认运输安排' : shipmentStageText[order.status] || orderStatuses[order.status]);
+  const latest = latestEvent?.text || (order.status === 'cancelled' ? '运单已取消' : order.status === 'rejected' ? '运单已驳回，可修改资料后重新下单' : order.status === 'awaiting_payment' ? '供应商待付款，尚未确认运输安排' : shipmentStageText[order.status] || orderStatusLabels[orderStatusKey(order)]);
   const cargo = shipment.items?.length ? cargoLabel(shipment) : shipment.mode === 'ftl' ? equipmentSummary(shipment) : '';
   return `<div class="order-overview inspector-overview">
     <section class="inspector-shipment" aria-label="承运商与路线">
@@ -1414,7 +1415,7 @@ function orderChangeDiff(plan, historical = false) {
     ).join('')}</div>`;
   }
   if (plan.side === 'cancel') return detailList([
-    ['申请时状态', e(orderStatuses[plan.status])], ['取消原因', e(plan.reason || '未填写')]
+    ['申请时状态', e(orderStatusLabels[orderStatusKey(plan)])], ['取消原因', e(plan.reason || '未填写')]
   ]);
   return `<div class="order-change-diff"><table>
     <thead><tr><th scope="col">变更项目</th><th scope="col">${historical ? '修改前' : '当前生效'}</th><th scope="col">申请改为</th></tr></thead>
@@ -1477,7 +1478,7 @@ export function orderChangeEditor(order, initialSide, drafts, cargoDraft) {
   const options = `<div class="segmented order-change-side" role="group" aria-label="选择修改内容">${[...editable, 'cargo'].map(side =>
     `<button type="button" data-action="order-change-side" data-side="${side}" aria-controls="order-change-${side}" aria-pressed="${side === initialSide}">${orderChangePaneLabel(side)}</button>`
   ).join('')}</div>`;
-  return `<p class="order-change-context"><strong>${e(order.id)}</strong>${status(order.status, orderStatuses)}</p>
+  return `<p class="order-change-context"><strong>${e(order.id)}</strong>${orderStatusBadge(order)}</p>
     <p class="note">审核通过后，提交的修改才会更新到运单。</p>${options}${forms}${cargo}`;
 }
 
@@ -1494,7 +1495,7 @@ export function orderChangeReview(order, plan) {
 
 export function orderCancellationForm(order) {
   return `<form id="cancel-order-form" class="order-change-form" data-order="${e(order.id)}" data-status="${e(order.status)}">
-    <p class="order-change-context"><strong>${e(order.id)}</strong>${status(order.status, orderStatuses)}</p>
+    <p class="order-change-context"><strong>${e(order.id)}</strong>${orderStatusBadge(order)}</p>
     ${detailList([['运输线路', routeLabel(order.shipment)], ['当前已扣款', money(order.rate.total) + ' USD']])}
     <div class="notice"><p>审核通过后才会取消运单。${order.status === 'ready' ? '' : '货物已交给承运商，能否停止运输由审核确认。'}费用和退款安排将在工单中通知。</p></div>
     <label class="field"><span>取消原因（选填）</span><textarea name="reason" rows="3" maxlength="500" placeholder="例如收货方调整了计划"></textarea></label>
@@ -1527,7 +1528,7 @@ function orderFiles(order) {
     const title = e(billId ? `${name} ${billId}` : name);
     const fileAttributes = `data-action="order-file" data-order="${e(order.id)}" data-kind="${kind}"${billId ? ` data-bill="${e(billId)}"` : ''}`;
     const actions = available ? `<div class="actions"><button class="link" type="button" ${fileAttributes} data-mode="preview" aria-label="预览 ${title}">预览</button><button class="btn small" type="button" ${fileAttributes} data-mode="download" aria-label="下载 ${title}">下载</button></div>`
-      : `<span class="status">${{ delivered: '待回传', cancelled: '已取消' }[order.status] ?? '待签收'}</span>`;
+      : `<span class="status">${{ delivered: '待回传', pending: '待审核', rejected: '已驳回', cancelled: '已取消' }[order.status] ?? '待签收'}</span>`;
     const reference = billId ?? (kind === 'invoice' ? invoiceId(order) : kind === 'pod' ? order.podReceived : '');
     return `<li><div class="order-file-name">${icon('bill')}<div><strong>${name}</strong><p class="note">${label}${reference ? ' · ' + e(reference) : ''}</p></div></div>
       ${actions}</li>`;
@@ -1580,7 +1581,7 @@ export function orderDetail(order, activeTab, totalCount, claim, kind, changes) 
         <section class="detail-block"><h3 class="subhead">需求说明</h3><p class="order-inquiry-notes">${e(order.requirements)}</p></section>
         <a class="link" href="#custom/${e(order.id)}">查看完整询价 ${icon('arrow')}</a>
       </div>`;
-    return managementDetail('定制询价详情', body, order.id, status(order.status, customOrderStatuses));
+    return managementDetail('定制询价详情', body, order.id, orderStatusBadge(order));
   }
   const testPaymentAction = order.sandboxResult?.paymentActionRequired ? `<p>需要在 WARP 测试账户完成付款或配置测试余额 / 测试卡。此订单已存在，请勿重新下单。</p><a class="link" href="https://stg-customer.wearewarp.com/dashboard/pay-orders?order=${encodeURIComponent(order.sandboxResult.orderId)}" target="_blank" rel="noopener noreferrer">在 WARP 测试门户查看付款 ${icon('arrow')}</a><p class="note">需单独登录测试账户。付款结果尚未自动同步，付款后请先在 WARP 核对。</p>` : '';
   const sandboxNotice = order.sandbox ? `<section class="notice"><strong>WARP Sandbox 订单 · 仅测试</strong><p>供应商订单 ${e(order.sandboxResult.orderId)} · ${order.sandboxResult.status === 'awaiting_payment' ? '已创建，供应商待付款' : '已创建'}</p><p>报价金额：${money(order.sandboxResult.amountCents)} · 供应商付款状态：${order.sandboxResult.supplierPayment === 'pending' ? '待付款，未确认扣款' : order.sandboxResult.supplierPayment === 'reported' ? '接口返回了测试支付记录' + (order.sandboxResult.payment?.last4 ? '（测试卡尾号 ' + e(order.sandboxResult.payment.last4) + '）' : '') : '接口未返回明确扣款凭证，不能据此确认供应商扣款'}</p>${testPaymentAction}<p>OMS 独立测试账本：${order.sandboxResult.testDebitCents ? '测试扣款 ' + money(order.sandboxResult.testDebitCents) : '未扣款'} · 余额 ${money(order.sandboxResult.wallet?.balanceCents || 0)}；HYE 客户余额不变。</p></section>` : '';
@@ -1595,7 +1596,7 @@ export function orderDetail(order, activeTab, totalCount, claim, kind, changes) 
     </div>
   </div>`;
   return managementDetail(e(order.id), tabPanels('order', sections, activeTab, 'detail-body order-tab-body'),
-    order.reference ? '参考号 ' + order.reference : order.shipment.mode === 'ftl' ? 'FTL 整车' : order.shipment.mode === 'custom' ? '定制服务' : 'LTL 零担', status(order.status, orderStatuses), controls);
+    order.reference ? '参考号 ' + order.reference : order.shipment.mode === 'ftl' ? 'FTL 整车' : order.shipment.mode === 'custom' ? '定制服务' : 'LTL 零担', orderStatusBadge(order), controls);
 }
 function billDisclosure(title, preview, content) {
   return `<details class="bill-disclosure">
@@ -1608,7 +1609,7 @@ function billOrderDisclosure(order) {
   const { shipment } = order;
   const kind = orderType(order);
   return billDisclosure('关联运单', e(order.id) + ' · ' + routeLabel(shipment), `${detailList([
-    ['运输类型', e(quoteModes[kind] ?? orderTypes[kind])], ['运单状态', e(orderStatuses[order.status])],
+    ['运输类型', e(quoteModes[kind] ?? orderTypes[kind])], ['运单状态', e(orderStatusLabels[orderStatusKey(order)])],
     ['提货地址', e(displayAddress(shipment.origin))], ['送货地址', e(displayAddress(shipment.destination))],
     ['提货日期', e(shipment.pickupDate)], ['货物', e(billOrderCargo(order))],
     ...(kind === 'ftl' && shipment.items?.length ? [['车型与数量', e(equipmentSummary(shipment))]] : [])
@@ -1712,13 +1713,12 @@ export function paginationControls(kind, { page, size, pageCount, total, offset,
 }
 
 export function ordersView(result, filter, detail, totalCount, activeTab, counts, claim, kind, changes) {
-  const visibleStatuses = Object.fromEntries(Object.entries(orderStatuses).filter(([key]) => !['awaiting_payment', 'cancelled', 'rejected'].includes(key) || counts[key] > 0 || filter.status === key));
   return managementPage({
     title: '订单管理', kind, label: orderTypes[kind] + '列表', result,
     tabs: managementTabs('运输类型', Object.entries(orderTypes).map(([key, label]) => [key, orderRoute(key), label]), kind),
     toolbar: kind === 'custom'
-      ? managementToolbar(visibleStatuses, filter, counts, '搜索记录编号、线路或需求')
-      : managementToolbar(visibleStatuses, filter, counts, '搜索运单号、PRO、参考号或线路'),
+      ? managementToolbar(orderStatuses, filter, counts, '搜索记录编号、线路或需求')
+      : managementToolbar(orderStatuses, filter, counts, '搜索运单号、PRO、参考号或线路'),
     tableClass: 'order-list-table',
     headers: ['运单号 / 参考号', ['状态', 'order-list-status'], ['提送货路线', 'order-list-route'],
       orderDateHeader('预计提货', 'pickup', filter), orderDateHeader('预计送达', 'delivery', filter),

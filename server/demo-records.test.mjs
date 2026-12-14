@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { currentState, exampleShipment, walletSnapshot, billingRecords, orderType, caseKind, customCargoRoute, dateInZone } from '../oms/model.js';
+import { currentState, exampleShipment, walletSnapshot, billingRecords, orderStatuses, orderStatusKey, orderType, caseKind, customCargoRoute, dateInZone } from '../oms/model.js';
 import { demoEvidence, demoEvidenceBlob } from '../oms/demo-evidence.js?v=demo-scenarios-1';
 
 const fixedNow = Date.parse('2026-11-25T20:00:00Z');
@@ -31,12 +31,28 @@ test('sample migration preserves existing records, unfinished drafts and wallet 
   const snapshot = JSON.stringify(state);
   for (let i = 0; i < 5; i++) assert.equal(JSON.stringify(currentState()), snapshot);
   assert.equal(new Set(state.orders.map(o => o.id)).size, state.orders.length);
-  assert.equal(state.wallet.topups.filter(t => t.id === 'TOPUP-DEMO-SCENARIOS-1').length, 1);
+  assert.equal(state.wallet.topups.filter(t => t.id === 'TOPUP-DEMO-SCENARIOS-2').length, 1);
+}));
+
+test('existing demos receive only six review samples and a separate balancing credit', () => withSavedState((_, storage) => {
+  const previous = currentState();
+  previous.demoScenarioVersion = 1;
+  previous.orders = previous.orders.filter(o => !['pending', 'rejected'].includes(o.status));
+  previous.wallet.topups.at(-1).id = 'TOPUP-DEMO-SCENARIOS-1';
+  previous.wallet.topups.at(-1).token = 'demo-scenarios-funding-1';
+  const balance = walletSnapshot(previous).balance;
+  storage.set('hye-oms-client-demo-v1', JSON.stringify(previous));
+  const updated = currentState();
+  assert.deepEqual(updated.orders.slice(0, previous.orders.length), previous.orders);
+  assert.equal(updated.orders.length, previous.orders.length + 6);
+  assert.equal(walletSnapshot(updated).balance, balance);
+  assert.equal(new Set(updated.wallet.topups.map(t => t.id)).size, updated.wallet.topups.length);
+  assert.deepEqual(currentState(), updated);
 }));
 
 test('all transport categories and all business order/case statuses have coherent linked samples', () => withSavedState(() => {
   const state = currentState(); const orders = state.orders.filter(o => o.demoScenario);
-  for (const kind of ['ltl', 'ftl', 'custom']) assert.deepEqual(new Set(orders.filter(o => orderType(o) === kind).map(o => o.status)), new Set(['ready','picked','transit','delivered','cancelled']));
+  for (const kind of ['ltl', 'ftl', 'custom']) assert.deepEqual(new Set(orders.filter(o => orderType(o) === kind).map(o => o.status)), new Set(['pending','ready','picked','transit','delivered','rejected','cancelled']));
   for (const kind of ['tickets', 'disputes', 'claims']) for (const status of ['pending','processing','closed']) assert.ok(state.tickets.some(t => t.demoScenario && caseKind(t) === kind && t.status === status), kind + status);
   for (const order of orders.filter(o => orderType(o) === 'custom')) for (const item of order.shipment.items) {
     const route = customCargoRoute(item, order.shipment.stops); assert.ok(route?.originStopId); assert.ok(route?.destinationStopId);
@@ -49,6 +65,19 @@ test('all transport categories and all business order/case statuses have coheren
   }
   const approved = state.tickets.find(t => t.id === 'TK-DEMO-206');
   assert.equal(state.orders.find(o => o.id === approved.orderId).details.originReference, approved.orderChange.changes[0].after);
+}));
+
+test('customer filters group picked orders under transit without altering tracking events', () => withSavedState(() => {
+  assert.deepEqual(Object.values(orderStatuses), ['待审核', '待提货', '运输中', '已送达', '已驳回', '已取消']);
+  const { orders } = currentState();
+  for (const kind of ['ltl', 'ftl', 'custom']) {
+    const samples = orders.filter(o => o.demoScenario && orderType(o) === kind);
+    assert.deepEqual(new Set(samples.map(orderStatusKey)), new Set(Object.keys(orderStatuses)));
+    assert.equal(samples.filter(o => orderStatusKey(o) === 'transit').length, 2);
+    assert.equal(samples.find(o => o.status === 'picked').trackingEvents.at(-1).status, 'picked');
+    assert.ok(samples.find(o => o.status === 'rejected').rejectionReason);
+    assert.deepEqual(samples.find(o => o.status === 'pending').trackingEvents.map(event => event.status), ['pending']);
+  }
 }));
 
 test('rebill samples cover waiting, held disputes, paid disputes, early confirmation and automatic collection without pending primary bills', () => withSavedState(() => {

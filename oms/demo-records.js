@@ -1,6 +1,6 @@
 import { demoEvidence } from './demo-evidence.js?v=quote-progress-31';
 
-export const demoScenarioVersion = 1;
+export const demoScenarioVersion = 2;
 
 // Stable identifiers make this additive migration safe for previously saved demos.
 export function demoScenarios({ exampleShipment, exampleCustomShipment, priceQuote, day }) {
@@ -12,24 +12,31 @@ export function demoScenarios({ exampleShipment, exampleCustomShipment, priceQuo
     ['21 Example Road, Newark, NJ 07102', '54 Sample Drive, Charlotte, NC 28202'],
     ['310 Sample Street, Seattle, WA 98101', '170 Demo Road, Denver, CO 80201']
   ];
-  const states = ['ready', 'picked', 'transit', 'delivered', 'cancelled'];
-  const pickupOffsets = [1, -1, -3, -6, 2];
+  // Keep existing order IDs stable for linked tickets, invoices and saved records.
+  const scenarios = [
+    { status: 'ready', lane: 0, offset: 1, ids: [201, 206, 211] },
+    { status: 'picked', lane: 1, offset: -1, ids: [202, 207, 212] },
+    { status: 'transit', lane: 2, offset: -3, ids: [203, 208, 213] },
+    { status: 'delivered', lane: 3, offset: -6, ids: [204, 209, 214] },
+    { status: 'cancelled', lane: 4, offset: 2, ids: [205, 210, 215] },
+    { status: 'pending', lane: 1, offset: 3, ids: [216, 218, 220] },
+    { status: 'rejected', lane: 2, offset: 2, ids: [217, 219, 221] }
+  ];
   const names = ['服装及日用品', '家具配件', '电子产品', '机械零件', '展示用品'];
-  const orders = ['ltl', 'ftl', 'custom'].flatMap((mode, group) => states.map((status, index) => {
-    const number = 201 + group * 5 + index;
+  const orders = ['ltl', 'ftl', 'custom'].flatMap((mode, group) => scenarios.map(({ status, lane: index, offset, ids }) => {
+    const number = ids[group];
     const id = 'HYE-DEMO-' + number;
     const shipment = mode === 'custom' ? { ...exampleCustomShipment(), mode: 'custom' } : exampleShipment(mode);
     shipment.origin = lanes[index][0]; shipment.destination = lanes[index][1];
-    shipment.pickupDate = day(pickupOffsets[index]); shipment.pickupTime = '09:00';
+    shipment.pickupDate = day(offset); shipment.pickupTime = '09:00';
     shipment.services = { origin: index === 1 ? ['liftgate'] : [], destination: index === 2 ? ['appointment', 'notify'] : ['appointment'] };
     if (mode === 'ftl') { shipment.equipment = ['van', 'box', 'flatbed', 'sprinter', 'van'][index]; shipment.vehicleCount = 1; }
     if (mode !== 'custom') shipment.items = [{ type: 'pallet', quantity: mode === 'ftl' ? [20, 8, 18, 2, 12][index] : [2, 3, 2, 2, 1][index],
       weight: 400, length: 48, width: 40, height: index === 2 ? 60 : 48,
       commodities: [{ description: names[index], nmfc: '', freightClass: '70', declaredValue: '3500', pieceType: 'carton', pieceCount: '12', regulated: [] }] }];
     if (mode === 'custom') {
-      const start = pickupOffsets[index];
-      Object.assign(shipment.stops.origin[0], { date: day(start), company: 'West Coast Demo Warehouse', email: 'pickup1@example.com', opensAt: '09:00', closesAt: '17:00' });
-      Object.assign(shipment.stops.destination[0], { date: day(start + 3), company: 'Midwest Demo Receiving', email: 'delivery1@example.com', opensAt: '09:00', closesAt: '17:00' });
+      Object.assign(shipment.stops.origin[0], { date: day(offset), company: 'West Coast Demo Warehouse', email: 'pickup1@example.com', opensAt: '09:00', closesAt: '17:00' });
+      Object.assign(shipment.stops.destination[0], { date: day(offset + 3), company: 'Midwest Demo Receiving', email: 'delivery1@example.com', opensAt: '09:00', closesAt: '17:00' });
       for (const side of ['origin', 'destination']) {
         shipment[side] = shipment.stops[side][0].address;
         shipment.services[side] = shipment.stops[side][0].services;
@@ -51,14 +58,19 @@ export function demoScenarios({ exampleShipment, exampleCustomShipment, priceQuo
       [side + 'Notes']: side === 'origin' ? '从西侧货车入口进入，抵达后联系仓库。' : '请在收货窗口登记，交接前核对托盘件数。',
       [side + 'OpensAt']: '09:00', [side + 'ClosesAt']: '17:00'
     });
-    const timeline = [{ status: 'ready', at: at(-8, 15), text: '订单已创建，等待安排提货。' }];
-    if (['picked', 'transit', 'delivered'].includes(status)) timeline.push({ status: 'picked', at: at(pickupOffsets[index], 18), text: '承运商已完成现场交接并提取货物。' });
+    const review = status === 'pending' || status === 'rejected';
+    const createdDay = review ? -1 : -8;
+    const timeline = [{ status: review ? 'pending' : 'ready', at: at(createdDay, 15),
+      text: review ? '订单已提交，等待客服审核。' : '订单已创建，等待安排提货。' }];
+    if (status === 'rejected') timeline.push({ status, at: at(-1, 17), text: '订单审核未通过，请修改资料后重新下单。' });
+    if (['picked', 'transit', 'delivered'].includes(status)) timeline.push({ status: 'picked', at: at(offset, 18), text: '承运商已完成现场交接并提取货物。' });
     if (['transit', 'delivered'].includes(status)) timeline.push({ status: 'transit', at: at(status === 'transit' ? -1 : -4, 20), location: mode === 'custom' ? 'Phoenix, AZ' : '转运中心', text: mode === 'custom' ? '货物已离开提货仓库，正在运往目的地。' : '货物已到达转运中心，等待下一段运输。' });
     if (status === 'delivered') timeline.push({ status: 'delivered', at: at(-2, 20), text: '收货方已签收，交接件数与运输资料一致。' });
     if (status === 'cancelled') timeline.push({ status: 'cancelled', at: at(-1, 17), text: '取消申请已审核通过，运输安排已终止。' });
     return { id, quoteId, reference: 'PO-DEMO-' + number, demoScenario: demoScenarioVersion,
-      date: day(-8), createdAt: at(-8, 15), shipment, details, rate, status, units: 'imperial',
-      proNumber: status === 'ready' || status === 'cancelled' ? '' : 'DEMO-PRO-' + number,
+      date: day(createdDay), createdAt: timeline[0].at, shipment, details, rate, status, units: 'imperial',
+      proNumber: ['picked', 'transit', 'delivered'].includes(status) ? 'DEMO-PRO-' + number : '',
+      ...(status === 'rejected' ? { rejectionReason: '收货仓库要求预约，请补充有效的预约编号。' } : {}),
       trackingEvents: timeline,
       ...(status === 'delivered' ? { deliveredAt: new Date(at(-2, 20)).toISOString(), podReceived: day(-1) } : {}),
       ...(mode === 'custom' ? { requirements: '两批货物同车提送，请提前预约交接。', inquiryContact: { contact: '演示客户', email: 'shipping@example.com', phone: '+1 213 555 0100' } } : {}),

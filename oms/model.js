@@ -1,4 +1,4 @@
-import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=custom-single-1';
+import { demoScenarios, demoScenarioVersion } from './demo-records.js?v=order-status-1';
 import { quoteFlowState, mergeQuoteBatch, sameRateTerms, matchRate } from './quote-flow.js?v=quote-progress-31';
 
 const liftgateHelp = '现场没有装卸平台或叉车，需要用车尾升降平台在地面和车厢之间装卸货物。';
@@ -64,8 +64,10 @@ export const packingGroups = { I: 'I', II: 'II', III: 'III' };
 export const hazardIdPattern = '(?:[Uu][Nn]|[Nn][Aa]) *[0-9]{4}';
 const hazardIdFormat = new RegExp('^' + hazardIdPattern + '$');
 export const orderStatuses = {
-  awaiting_payment: '待付款（测试）', ready: '待提货', picked: '已提货', transit: '运输中', delivered: '已签收', cancelled: '已取消', rejected: '已驳回'
+  pending: '待审核', ready: '待提货', transit: '运输中', delivered: '已送达', rejected: '已驳回', cancelled: '已取消'
 };
+// Keep the carrier's pickup milestone for tracking and order permissions.
+export const orderStatusKey = order => order.status === 'picked' ? 'transit' : order.status;
 export const canClaimOrder = order => !order?.sandbox && ['picked', 'transit', 'delivered'].includes(order?.status);
 export const orderTypes = { ltl: 'LTL', ftl: 'FTL', custom: '定制服务' };
 export const orderType = order => order.shipment.mode === 'custom' ? 'custom' : shipmentMode(order.shipment);
@@ -688,7 +690,7 @@ function ensureDemoScenarios(state) {
   // existing balance and prior top-ups instead of silently spending their demo funds.
   const sampleDebit = billingRecords(addedOrders, dateInZone(), tickets)
     .filter(bill => ['charged', 'collected'].includes(bill.paymentStatus)).reduce((sum, bill) => sum + bill.total, 0);
-  const funding = sampleDebit ? [{ id: 'TOPUP-DEMO-SCENARIOS-1', token: 'demo-scenarios-funding-1',
+  const funding = sampleDebit ? [{ id: 'TOPUP-DEMO-SCENARIOS-' + demoScenarioVersion, token: 'demo-scenarios-funding-' + demoScenarioVersion,
     amount: sampleDebit, date: dateInZone(defaultZone, -8), createdAt: Date.parse(dateInZone(defaultZone, -8) + 'T14:00:00Z'),
     note: '新增样例订单配套演示资金（与样例扣款配平）', simulated: true }] : [];
   const next = { ...state, orders, tickets, demoScenarioVersion,

@@ -5,13 +5,13 @@ import {
   saveAddress, removeAddress, postalCode, addressValue, unitSettings, dateInZone, billingRecords, billHref, money, billStatusText, billAmountLabel, rebillMethodText, collectRebillEarly, walletSnapshot, rechargeWallet, walletRechargeAmount, walletKinds,
   displayMeasurement, updateQuote, chooseRate, quoteStatus, pricingReady, detailsReady, hasStreetAddress,
   addressTypes, shortAddress, stopDetailsReady, cargoReady, emptyCommodity, itemCommodities, hazardDeclarationsReady, stopHoursReady,
-  shipmentMode, quoteEntry, quoteModes, orderTypes, orderType, orderRoute, orderRecordHref, saveCustomRequest, addressContactFields, createDemoApiKey, revokeDemoApiKey,
+  shipmentMode, quoteEntry, quoteModes, orderTypes, orderStatusKey, orderType, orderRoute, orderRecordHref, saveCustomRequest, addressContactFields, createDemoApiKey, revokeDemoApiKey,
   pricingChanges, pricingSnapshot, forkSharedQuote, totals, packaging, toggleQuoteStar,
   createTicket, updateTicket, caseTypes, caseKind, caseRoute, caseHref, caseCategory, latestCase, validateCase,
   canClaimOrder, canReorderOrder, prepareOrderReorder, canRequestOrderChange, editableOrderStops, planOrderChange, planOrderCargoChange, planOrderCancellation, submitOrderChange,
   customShipmentStops, customCargoIdentities, exampleCustomShipment, customRequestStatus, customChangeTicket, submitCustomRequestChange, simulateCustomResponse, bookCustomRequest
-} from './model.js?v=custom-single-1';
-import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=custom-single-1';
+} from './model.js?v=order-status-1';
+import { beginQuoteQuery, appendQuoteBatch, finishQuoteQuery, recoverQuoteQueries, warpQuoteRates, carrierProfiles } from './model.js?v=order-status-1';
 import { createQuoteQueryRunner } from './quote-query.js?v=quote-progress-31';
 import {
   quoteView, ratesView, ordersView, billingView, accountView, accountTabs, walletContent, walletRows, walletRechargeForm, walletRechargeConfirmation, dashboardView, campaignDetails, orderRows, billRows, billDetail,
@@ -25,28 +25,28 @@ import {
   quoteHistoryDialog, filterQuoteHistory, quoteHistoryTabsMarkup, quoteHistoryResultsMarkup,
   portalNoticeBar, portalNoticeDialog,
   orderChangeEditor, orderChangeReview, orderCancellationForm, customRouteSummary
-} from './views.js?v=custom-single-1';
+} from './views.js?v=order-status-1';
 import {
   portalNotices, noticesForRoute, dismissPortalNotice
 } from './portal-notices.js?v=quote-progress-31';
 import {
   createShareSnapshot, resolveShareInput, decodeShareToken,
   isClientAuthenticated, setClientAuthenticated, savePendingShareToken, readPendingShareToken
-} from './quote-share.js?v=custom-single-1';
+} from './quote-share.js?v=order-status-1';
 import {
   AUTH_AGREEMENT_VERSION, DEFAULT_DEMO_ACCOUNT, authAgreements,
   authenticateDemoAccount, registerDemoAccount, evaluatePasswordStrength, readRememberedEmail
 } from './auth-demo.js?v=quote-progress-31';
-import { customRequestChanges } from './custom-changes.js?v=custom-single-1';
+import { customRequestChanges } from './custom-changes.js?v=order-status-1';
 import { renderRouteMap } from './route-map.js?v=quote-progress-31';
-import { orderDocument } from './order-documents.js?v=custom-single-1';
-import { bindAddressSuggestions } from './address-search.js?v=custom-single-1';
-import { createSatelliteDrawer } from './satellite-preview.js?v=custom-single-1';
-import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=custom-single-1';
+import { orderDocument } from './order-documents.js?v=order-status-1';
+import { bindAddressSuggestions } from './address-search.js?v=order-status-1';
+import { createSatelliteDrawer } from './satellite-preview.js?v=order-status-1';
+import { analyzeQuoteText, applyQuoteText } from './quote-assistant.js?v=order-status-1';
 import { saveEvidence, removeEvidence, loadEvidence } from './case-evidence.js?v=quote-progress-31';
 import { initializePhoneInputs, setPhoneInputValue, phoneInputValue } from './phone-input.js?v=quote-progress-31';
 import { quoteProvider } from './quote-provider.js?v=quote-progress-31';
-import { setSidebarSort } from './quote-sidebar.js?v=custom-single-1';
+import { setSidebarSort } from './quote-sidebar.js?v=order-status-1';
 
 const workspace = document.querySelector('#workspace');
 const workspaceScrolls = () => getComputedStyle(workspace).overflowY === 'auto';
@@ -330,14 +330,17 @@ function orderFilterResults({ records, filter }) {
     record.shipment.origin, record.shipment.destination, record.requirements, record.proNumber,
     ...Object.values(record.shipment.stops ?? {}).flatMap(stops => stops.flatMap(stop => [stop.address, stop.reference, stop.contact]))
   ].some(field => String(field ?? '').toLowerCase().includes(term)));
-  const result = statusFilterResults(searched, filter.status);
+  const result = statusFilterResults(searched, filter.status, orderStatusKey);
   return { ...result, matches: sortOrderList(result.matches, filter) };
 }
 
-function statusFilterResults(searched, status) {
+function statusFilterResults(searched, status, keyOf = record => record.status) {
   const counts = { '': searched.length };
-  for (const record of searched) counts[record.status] = (counts[record.status] ?? 0) + 1;
-  return { matches: status ? searched.filter(record => record.status === status) : searched, counts };
+  for (const record of searched) {
+    const key = keyOf(record);
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return { matches: status ? searched.filter(record => keyOf(record) === status) : searched, counts };
 }
 
 function updateStatusFilters(filter, counts) {

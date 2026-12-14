@@ -117,7 +117,7 @@ button:disabled { cursor: default; }
   .navigation a .icon { width: 13px; height: 13px; }
 }
 
-.workspace { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); --page-gutter: 16px; }
+.workspace { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); --page-gutter: 16px; }
 .topbar { position: relative; z-index: 4; min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px var(--page-gutter); background: white; border-bottom: 1px solid var(--border); }
 .topbar-context, .topbar-actions { display: flex; align-items: center; gap: 16px; }
 .breadcrumb { display: flex; align-items: center; min-width: 0; gap: 13px; font-size: 15px; font-weight: 600; }

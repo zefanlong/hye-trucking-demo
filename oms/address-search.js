@@ -1,4 +1,4 @@
-import { addressValue, postalCode } from './model.js?v=custom-single-1';
+import { addressValue, postalCode } from './model.js?v=order-status-1';
 
 const endpoint = 'https://photon.komoot.io/api/';
 const resultLimit = 6;
